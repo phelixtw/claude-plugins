@@ -163,6 +163,21 @@ func TestParseCacheContinuesThroughNotificationAndSkill(t *testing.T) {
 	sameAsFresh(t, p)
 }
 
+func TestRowLinksCannotLeaveTheScriptString(t *testing.T) {
+	testHome(t)
+	bad := `a');x('<"`
+	turn := &Turn{Prompt: "p", Calls: 1, Usage: Usage{In: 10}}
+	for name, html := range map[string]string{
+		"expensive": ExpensiveView([]*Session{{ID: bad, Turns: []*Turn{turn}, Totals: Usage{In: 10}}}, 7),
+		"convRow":   convRow(&Session{ID: bad}),
+	} {
+		mustHave(t, html, "location='/?session=a%27%29%3Bx%28%27%3C%22")
+		if strings.Contains(html, "x('") {
+			t.Errorf("%s: session id broke out of the onclick string", name)
+		}
+	}
+}
+
 func TestExpensiveViewRanksAndLinks(t *testing.T) {
 	testHome(t)
 	dear := &Turn{Prompt: "dear <one>", Calls: 1, Notes: 2, Usage: Usage{In: 10}, DTok: 5000, Dele: 1}

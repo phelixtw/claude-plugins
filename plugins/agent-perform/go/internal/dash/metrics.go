@@ -204,7 +204,7 @@ func ExpensiveView(sessions []*Session, days int) string {
 		if x.t.Notes > 0 {
 			text += ` <span class="dim">＋` + strconv.Itoa(x.t.Notes) + ` 則自動接續</span>`
 		}
-		rows = append(rows, `<tr onclick="location='/?session=`+Esc(x.s.ID)+`#t`+strconv.Itoa(x.i+1)+`'">`+
+		rows = append(rows, `<tr onclick="location='/?session=`+Qv(x.s.ID)+`#t`+strconv.Itoa(x.i+1)+`'">`+
 			`<td class="num">`+strconv.Itoa(i+1)+`</td>`+
 			`<td style="white-space:normal;min-width:200px">`+text+`</td>`+
 			`<td class="num" data-v="`+strconv.FormatInt(x.tok, 10)+`">`+toks(pi(x.tok))+`</td>`+

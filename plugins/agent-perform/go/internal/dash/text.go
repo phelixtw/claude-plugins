@@ -4,6 +4,7 @@
 package dash
 
 import (
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -47,6 +48,11 @@ func Redact(text string) string { return secret.Sub(text, mask) }
 
 // Esc is html.escape(str(s)).
 func Esc(s string) string { return py.HTMLEscape(s) }
+
+// Qv is a URL query value safe inside onclick="location='…'": percent-encoding
+// leaves no quote, backslash or angle bracket, which html.escape cannot do for
+// the JS string (the browser decodes entities before the script runs).
+func Qv(s string) string { return url.QueryEscape(s) }
 
 // shown is HTML-safe, redacted, length-capped text for a <pre>.
 func shown(text string) string {

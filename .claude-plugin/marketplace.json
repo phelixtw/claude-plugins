@@ -13,7 +13,7 @@
       "name": "agent-perform",
       "source": "./plugins/agent-perform",
       "description": "A Claude Mod above the Claude Code prompt that keeps your context spending in check and builds good habits: live context use, a Cache countdown, this turn's context growth, quota use, warning colours past thresholds, and one-click /clear, /compact and /recap once context passes 30%. Comes with a large local dashboard at localhost:8787 that drills into every conversation and turn to find where tokens were spent abnormally.",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "keywords": [
         "agent-perform",
         "claude-mod",

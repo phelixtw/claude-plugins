@@ -320,7 +320,7 @@ func sessionBody(found *Session, base float64, focus string) string {
 			` · API 呼叫 ` + strconv.Itoa(t.Calls) + ` 次 · 最大一次 ` + py.Comma(t.CtxPeak) + `">` + toks(pi(t.CtxPeak)) + `</td>` + `<td class="mdlc">` + modelTag(t.Models) + `</td>` + timeTd
 		cells += `<td class="tools dim">` + toolsS + `</td>`
 		cells += `<td class="prompt">` + promptCell(t.Prompt) + queued.String() + `</td>`
-		rows = append(rows, lrow{`<tr id="t` + strconv.Itoa(i) + `" class="` + warn + `" onclick="location='/pipeline?session=` + found.ID + `&at=` + py.FloatRepr(t.At) + `'">` + cells + `</tr>`, lensHit(focus, t, i0, w)})
+		rows = append(rows, lrow{`<tr id="t` + strconv.Itoa(i) + `" class="` + warn + `" onclick="location='/pipeline?session=` + Qv(found.ID) + `&at=` + py.FloatRepr(t.At) + `'">` + cells + `</tr>`, lensHit(focus, t, i0, w)})
 		if rows[len(rows)-1].hit {
 			lensN++
 		}
