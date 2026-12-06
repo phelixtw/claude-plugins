@@ -81,7 +81,7 @@ func Overview(sessions []*Session, days int, rngFrom, rngTo string) string {
 	for _, key := range keys {
 		slot := perDay[key]
 		u, n := slot.u, slot.turns
-		rowsByMon[key[:7]] = append(rowsByMon[key[:7]], `<tr onclick="location='/?day=`+key+`'">`+
+		rowsByMon[key[:7]] = append(rowsByMon[key[:7]], `<tr onclick="location='/?day=`+Qv(key)+`'">`+
 			`<td class="mono">`+Esc(key)+`</td>`+
 			costCell(u.Cost, dayDeles.get(key))+
 			`<td class="num">`+strconv.Itoa(n)+`</td>`+
@@ -401,7 +401,7 @@ func dayLens(sessions []*Session, d, focus string) string {
 			}
 		}
 		lensN += hits
-		rows = append(rows, rowT{w.total, `<tr id="s` + s.ID + `"` + flagAttr + ` onclick="location='/?session=` + s.ID + `'">` +
+		rows = append(rows, rowT{w.total, `<tr id="s` + Esc(s.ID) + `"` + flagAttr + ` onclick="location='/?session=` + Qv(s.ID) + `'">` +
 			`<td class="mono">` + Esc(s.ID) + `</td>` +
 			`<td class="ts">` + fromTimestamp(picked[0].At).Format("15:04") + `</td>` +
 			`<td class="dim">` + Esc(s.Proj) + `</td>` +

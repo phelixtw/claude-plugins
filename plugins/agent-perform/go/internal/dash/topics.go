@@ -165,7 +165,7 @@ func convRow(s *Session, cells ...string) string {
 	if open != cleanOpening(s.Opening) {
 		open += "…"
 	}
-	return `<tr id="s` + s.ID + `" onclick="location='/?session=` + s.ID + `'"><td><span class="chip">` + Esc(s.ID) + `</span> ` + Esc(open) + `</td>` +
+	return `<tr id="s` + Esc(s.ID) + `" onclick="location='/?session=` + Qv(s.ID) + `'"><td><span class="chip">` + Esc(s.ID) + `</span> ` + Esc(open) + `</td>` +
 		`<td class="dim">` + Esc(s.Proj) + `</td>` + strings.Join(cells, "") + `</tr>`
 }
 
