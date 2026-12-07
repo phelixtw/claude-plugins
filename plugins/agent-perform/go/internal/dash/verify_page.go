@@ -269,6 +269,9 @@ func VerifyBody(turns []*Turn, since string, cards []string) string {
 	if sinceT.Before(start) {
 		start = sinceT.AddDate(0, 0, -minDays)
 	}
+	if floor := today().AddDate(0, 0, -maxSinceDays-minDays); start.Before(floor) {
+		start = floor // the chart never reaches further back than the clamped change date
+	}
 	for d := start; !d.After(Now()); d = d.AddDate(0, 0, 1) {
 		ds := d.Format("2006-01-02")
 		if first == "" {
