@@ -142,3 +142,26 @@ func TestTilde(t *testing.T) {
 		t.Errorf("tilde %q", got)
 	}
 }
+
+func TestDayParamIsValidatedAndEscaped(t *testing.T) {
+	testHome(t)
+	var got []string
+	grab := func(k pageKey) string { got = append(got, k.day); return "" }
+	for _, q := range []string{
+		"day=2026-%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E",
+		"day=2026-10-01",
+		"day=x",
+	} {
+		get("/", q, false, grab)
+	}
+	if strings.Join(got, ",") != ",2026-10-01," {
+		t.Errorf("day %q: only a real date may reach the page", got)
+	}
+	bad := "2026-<img src=x onerror=alert(1)>"
+	html := DayView(nil, bad)
+	mustNot(t, html, "<img")
+	mustHave(t, html, "&lt;img")
+	for _, d := range []string{"", "x", "2026"} { // too short to cut the year off: no panic
+		mustHave(t, DayView(nil, d), `<h1 class="view">`+d+` 這一天</h1>`)
+	}
+}

@@ -468,7 +468,7 @@ func get(path, query string, gz bool, pages func(pageKey) string) (int, map[stri
 	if _, ok := lenses[focus]; !ok {
 		focus = topicLens[target]
 	}
-	k := pageKey{days: days, day: first(q, "day"), sid: first(q, "session"), page: target, focus: focus,
+	k := pageKey{days: days, day: date("day"), sid: first(q, "session"), page: target, focus: focus,
 		rng: [2]string{date("from"), date("to")}, since: date("since")}
 	if target == "" && q["day"] == nil && q["session"] == nil {
 		if k.rng != ([2]string{}) {

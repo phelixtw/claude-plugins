@@ -437,7 +437,13 @@ func dayLens(sessions []*Session, d, focus string) string {
 		}
 	}
 	spendDay := total.Cost + dDay
-	d5 := d[5:]
+	// d is a validated date when it comes from the query, but escape it anyway
+	// and keep a short value whole instead of slicing past its end.
+	d5 := d
+	if len(d) >= 5 {
+		d5 = d[5:]
+	}
+	d5 = Esc(d5)
 	lede := `<p class="lede">` + d5 + ` 花了 ` + money(spendDay)
 	if wDay.total > 0 {
 		lede += `，其中 <b>` + money(wDay.total) + `</b> 可以省`
@@ -496,7 +502,7 @@ func dayLens(sessions []*Session, d, focus string) string {
 			lr = append(lr, lrow{r.html, r.hit})
 		}
 		head := []string{"id", "當天第一回合", "專案", "模型", "花費", "回合數", "Tag", "可以省的"}
-		body = lensBar(lensN, "回合", "/?day="+d, focus) + lensTable(append(head, "開場句", "刪除"), lr, "click", "", focus)
+		body = lensBar(lensN, "回合", "/?day="+Esc(d), focus) + lensTable(append(head, "開場句", "刪除"), lr, "click", "", focus)
 	}
 	// page template: findings, a chart of each session's spend, the table
 	type sc struct {
