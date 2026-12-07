@@ -142,3 +142,64 @@ func TestTilde(t *testing.T) {
 		t.Errorf("tilde %q", got)
 	}
 }
+
+func TestDayParamIsValidatedAndEscaped(t *testing.T) {
+	testHome(t)
+	var got []string
+	grab := func(k pageKey) string { got = append(got, k.day); return "" }
+	for _, q := range []string{
+		"day=2026-%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E",
+		"day=2026-10-01",
+		"day=x",
+	} {
+		get("/", q, false, grab)
+	}
+	if strings.Join(got, ",") != ",2026-10-01," {
+		t.Errorf("day %q: only a real date may reach the page", got)
+	}
+	bad := "2026-<img src=x onerror=alert(1)>"
+	html := DayView(nil, bad)
+	mustNot(t, html, "<img")
+	mustHave(t, html, "&lt;img")
+	for _, d := range []string{"", "x", "2026"} { // too short to cut the year off: no panic
+		mustHave(t, DayView(nil, d), `<h1 class="view">`+d+` 這一天</h1>`)
+	}
+}
+
+func TestSinceIsClampedToAYearBack(t *testing.T) {
+	testHome(t)
+	t.Setenv("AP_NOW", "1793203199")
+	floor := dstr(today().AddDate(0, 0, -maxSinceDays))
+	recent := dstr(today().AddDate(0, 0, -10))
+	var got []string
+	grab := func(k pageKey) string { got = append(got, k.since); return "" }
+	for _, q := range []string{"since=0001-01-01", "since=" + recent, "since=x"} {
+		get("/verify", q, false, grab)
+	}
+	if strings.Join(got, ",") != floor+","+recent+"," {
+		t.Errorf("since %q: want %s,%s,", got, floor, recent)
+	}
+	html := VerifyBody(nil, "0001-01-01", nil)
+	if n := strings.Count(html, "/verify?since="); n > maxSinceDays+minDays+30 { // plus a few change-date links outside the chart
+		t.Errorf("chart has %d days for an ancient change date", n)
+	}
+}
+
+func TestModelPageEscapesModelNames(t *testing.T) {
+	testHome(t)
+	now := float64(Now().Unix())
+	var turns []*Turn
+	for i, m := range []string{"<b>cheap</b>", "<i>dear</i>"} {
+		for j := 0; j < 40; j++ {
+			fc := newFloatCounter()
+			fc.add(m, 1)
+			turns = append(turns, &Turn{At: now - float64(j)*3600, Models: fc,
+				Usage: Usage{Cost: float64(1 + 9*i), In: int64(10_000 + 90_000*i)}})
+		}
+	}
+	html := finds(modelPage(nil, turns, dstr(today()), 30).fs)
+	mustHave(t, html, "&lt;b&gt;cheap&lt;/b&gt;")
+	mustHave(t, html, "&lt;i&gt;dear&lt;/i&gt;")
+	mustNot(t, html, "<b>cheap")
+	mustNot(t, html, "<i>dear")
+}

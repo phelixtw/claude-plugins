@@ -652,7 +652,7 @@ func modelPage(sessions []*Session, turns []*Turn, since string, days int) topic
 		}
 	}
 	if cheap != "" && cheap != dear && med(cheap) < med(dear) {
-		pg.fs = append(pg.fs, nfind{"", toks(pi(med(cheap))), modelLabel(cheap) + " 回合的 context 一般是 " + toks(pi(med(cheap))) + "，" + modelLabel(dear) + " 是 " + toks(pi(med(dear))) + "；每回合花費的差距有一部分來自 context 大小", "#list", "看模型表 ↓"})
+		pg.fs = append(pg.fs, nfind{"", toks(pi(med(cheap))), Esc(modelLabel(cheap)) + " 回合的 context 一般是 " + toks(pi(med(cheap))) + "，" + Esc(modelLabel(dear)) + " 是 " + toks(pi(med(dear))) + "；每回合花費的差距有一部分來自 context 大小", "#list", "看模型表 ↓"})
 	}
 	if sys := by["<synthetic>"]; sys != nil && all > 0 {
 		pg.fs = append(pg.fs, nfind{"", strconv.Itoa(sys.n) + " 個", strconv.Itoa(sys.n) + " 個回合是系統產生、沒有模型名稱，花了 " + money(sys.cost) + "（" + py.F(sys.cost/all*100, 1) + "%）", "#list", "看模型表 ↓"})

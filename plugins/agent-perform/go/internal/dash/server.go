@@ -72,6 +72,23 @@ type pageKey struct {
 	since          string
 }
 
+// maxSinceDays is how far back a change date may sit; collection stops at a
+// year, so an earlier date is read as a year back.
+const maxSinceDays = 365
+
+// clampSince moves a change date earlier than maxSinceDays back up to that
+// floor; anything else, including "" and unparsable text, is returned as is.
+func clampSince(s string) string {
+	d, ok := strptimeDay(s)
+	if !ok {
+		return s
+	}
+	if floor := today().AddDate(0, 0, -maxSinceDays); d.Before(floor) {
+		return dstr(floor)
+	}
+	return s
+}
+
 // backDays is (today - strptime(s)).days + plus; an unparsable s is
 // Python's ValueError.
 func backDays(s string, plus int) int {
@@ -468,8 +485,8 @@ func get(path, query string, gz bool, pages func(pageKey) string) (int, map[stri
 	if _, ok := lenses[focus]; !ok {
 		focus = topicLens[target]
 	}
-	k := pageKey{days: days, day: first(q, "day"), sid: first(q, "session"), page: target, focus: focus,
-		rng: [2]string{date("from"), date("to")}, since: date("since")}
+	k := pageKey{days: days, day: date("day"), sid: first(q, "session"), page: target, focus: focus,
+		rng: [2]string{date("from"), date("to")}, since: clampSince(date("since"))}
 	if target == "" && q["day"] == nil && q["session"] == nil {
 		if k.rng != ([2]string{}) {
 			rememberRange(k.rng[0], k.rng[1])
