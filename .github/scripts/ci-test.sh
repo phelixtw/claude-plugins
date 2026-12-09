@@ -6,40 +6,30 @@
 #
 # Suites found per plugin: each Go module (go vet + go test), each package.json with a
 # "test" script (npm ci + npm test), and mod tests in tests/*.test.ts (claude plugin test).
-set -uo pipefail
-cd "$(git rev-parse --show-toplevel)"
-summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
-failed=0
+source "$(dirname "$0")/ci-lib.sh"
 
 printf '## Test\n\n| Plugin | Suite | Result |\n|---|---|---|\n' >>"$summary"
 
-run() {
-  local plugin="$1" suite="$2" result=pass
-  shift 2
-  echo "::group::$plugin: $suite"
-  if ! "$@"; then result=FAIL; failed=1; fi
-  echo "::endgroup::"
-  [ "$result" = pass ] || echo "::error title=$plugin::$suite failed. Run it locally to see why: $*"
-  printf '| %s | `%s` | %s |\n' "$plugin" "$suite" "$result" >>"$summary"
-}
-
-for src in $(jq -r '.plugins[].source' .claude-plugin/marketplace.json); do
-  dir="${src#./}"
-  plugin="$(jq -r .name "$dir/.claude-plugin/plugin.json")"
+for dir in "${plugin_dirs[@]}"; do
+  plugin="$(manifest_field "$dir" name)" || exit 1
   suites=0
 
   while IFS= read -r mod; do
     d="$(dirname "$mod")"
-    run "$plugin" "go test ${d#"$dir"/}" bash -c "cd '$d' && go vet ./... && go test ./..."
+    run "$plugin" "go test ${d#"$dir"/}" bash -c 'cd "$1" && go vet ./... && go test ./...' _ "$d"
     suites=$((suites + 1))
-  done < <(find "$dir" -name go.mod -not -path '*/node_modules/*' | sort)
+  done < <(find_files "$dir" go.mod)
 
   while IFS= read -r pkg; do
-    jq -e '.scripts.test' "$pkg" >/dev/null || continue
+    has_test="$(jq -r '.scripts.test // empty | strings' "$pkg")" || {
+      run "$plugin" "parse ${pkg#"$dir"/}" false
+      continue
+    }
+    [ -n "$has_test" ] || continue
     d="$(dirname "$pkg")"
-    run "$plugin" "npm test ${d#"$dir"/}" bash -c "cd '$d' && npm ci --no-audit --no-fund && npm test"
+    run "$plugin" "npm test ${d#"$dir"/}" bash -c 'cd "$1" && npm ci --no-audit --no-fund && npm test' _ "$d"
     suites=$((suites + 1))
-  done < <(find "$dir" -name package.json -not -path '*/node_modules/*' | sort)
+  done < <(find_files "$dir" package.json)
 
   if compgen -G "$dir/tests/*.test.ts" >/dev/null; then
     run "$plugin" "claude plugin test" claude plugin test "$dir"

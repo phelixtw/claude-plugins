@@ -1,8 +1,0 @@
-# gitleaks settings for the Security-Scan job: the default rules, minus test fixtures
-# that hold fake secrets on purpose to prove the redactor masks them.
-[extend]
-useDefault = true
-
-[[allowlists]]
-description = "fake secrets in redactor tests"
-paths = ['''plugins/agent-perform/go/internal/redact/redact_test\.go$''']

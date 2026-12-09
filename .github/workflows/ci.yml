@@ -17,6 +17,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
+  # Pinned so main does not turn red on its own; bump it on purpose.
+  CLAUDE_CODE_VERSION: 2.1.337
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
   DISABLE_TELEMETRY: "1"
 
@@ -38,7 +40,7 @@ jobs:
         with:
           node-version: 22
       - name: Install Claude Code CLI
-        run: npm install -g @anthropic-ai/claude-code && claude --version
+        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && claude --version
       - name: Chrome for browser tests
         run: test -x "$ARCHIFY_CHROME" || { echo "::error::Chrome not found at $ARCHIFY_CHROME; browser tests would be skipped"; exit 1; }
       - name: Run every plugin's tests
@@ -59,7 +61,7 @@ jobs:
         with:
           node-version: 22
       - name: Install Claude Code CLI
-        run: npm install -g @anthropic-ai/claude-code && claude --version
+        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && claude --version
       - name: Validate, rebuild and install every plugin
         run: .github/scripts/ci-build.sh
 
@@ -86,30 +88,34 @@ jobs:
           curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
           tar xzf gitleaks.tgz -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" git --redact --config .gitleaks.toml --exit-code 1 .
+          "$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 .
       - name: Known vulnerabilities in dependencies (osv-scanner)
         run: |
           curl -sSfL -o "$RUNNER_TEMP/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
           echo "${OSV_SCANNER_SHA256}  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
           chmod +x "$RUNNER_TEMP/osv-scanner"
           "$RUNNER_TEMP/osv-scanner" scan source -r .
-      # Every plugin ships for darwin/arm64 (agent-perform only builds there), so that target
-      # is always scanned; linux/amd64 is scanned too for modules that build on Linux.
+      # Two views: every prebuilt Go binary a plugin ships (what users actually run, any
+      # platform), and the source of every Go module that builds on this Linux runner.
+      # agent-perform's source needs macOS cgo, so its shipped bin/ap stands in for it.
       - name: Vulnerable Go code paths (govulncheck)
         run: |
           go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
           failed=0
+          for bin in $(find plugins -path '*/bin/*' -type f -not -path '*/node_modules/*' | sort); do
+            go version -m "$bin" >/dev/null 2>&1 || continue
+            echo "::group::govulncheck binary $bin"
+            govulncheck -mode=binary "$bin" || failed=1
+            echo "::endgroup::"
+          done
           for mod in $(find plugins -name go.mod -not -path '*/node_modules/*' | sort); do
             d="$(dirname "$mod")"
-            for target in darwin/arm64 linux/amd64; do
-              export GOOS="${target%/*}" GOARCH="${target#*/}"
-              if [ "$target" != darwin/arm64 ] && ! (cd "$d" && go vet ./... >/dev/null 2>&1); then
-                echo "skip $d on $target: the module does not build for it"
-                continue
-              fi
-              echo "::group::govulncheck $d ($target)"
-              (cd "$d" && govulncheck ./...) || failed=1
-              echo "::endgroup::"
-            done
+            if ! (cd "$d" && go build -o "$(mktemp -d)/" ./... >/dev/null 2>&1); then
+              echo "source of $d does not build on Linux; covered by its shipped binary above"
+              continue
+            fi
+            echo "::group::govulncheck source $d"
+            (cd "$d" && govulncheck ./...) || failed=1
+            echo "::endgroup::"
           done
           exit "$failed"
