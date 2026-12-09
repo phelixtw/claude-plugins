@@ -629,7 +629,12 @@ export class ChromeVisualBrowser {
       if (zoomSlider && zoomSvg && window.Archify && Archify.zoom) {
         // A fixed wait alone is not enough on a slow or busy machine: also wait until the
         // reader and chrome layouts report stable dimensions, as the initial load does.
-        var stable = function (name) { var layout = Archify[name]; return layout && typeof layout.whenStable === 'function' ? layout.whenStable().catch(function () {}) : Promise.resolve(); };
+        // Bounded: if a layout never reports stable, measure anyway and let the check decide.
+        var stable = function (name) {
+          var layout = Archify[name];
+          if (!layout || typeof layout.whenStable !== 'function') return Promise.resolve();
+          return Promise.race([layout.whenStable().catch(function () {}), new Promise(function (r) { setTimeout(r, 3000); })]);
+        };
         var relayout = async function () {
           window.dispatchEvent(new Event('resize'));
           await new Promise(function (r) { setTimeout(r, 200); });

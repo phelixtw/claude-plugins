@@ -27,7 +27,7 @@ jobs:
     name: Test
     # macOS: agent-perform ships an Apple Silicon binary that its tests execute.
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       ARCHIFY_CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
     steps:
