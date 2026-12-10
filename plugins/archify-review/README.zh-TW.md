@@ -25,13 +25,13 @@
 4. 選擇性步驟：先下載映像檔，避免第一次使用時等待：
 
    ```
-   podman pull ghcr.io/phelixtw/archify-review:2.10.0
+   podman pull ghcr.io/phelixtw/archify-review:2.10.1
    ```
 
    如果使用 Docker，請改用 `docker pull`。
 
 5. 在 repository 中執行 `/archify-review <commit sha>`。如果尚未下載映像檔，第一次執行時會下載。
-6. 執行 `podman run --rm ghcr.io/phelixtw/archify-review:2.10.0 doctor` 確認安裝成功（或使用 `docker`）；最後應顯示 `Archify is ready.`。
+6. 執行 `podman run --rm ghcr.io/phelixtw/archify-review:2.10.1 doctor` 確認安裝成功（或使用 `docker`）；最後應顯示 `Archify is ready.`。
 
 ## 更新與回復版本
 

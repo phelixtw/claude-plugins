@@ -23,11 +23,14 @@ RUN apt-get update \
  && /opt/code-review-graph/bin/python -m pip uninstall -y -q pip \
  && ln -s /opt/code-review-graph/bin/code-review-graph /usr/local/bin/code-review-graph \
  && git config --system safe.directory '*'
-COPY skills/archify-review/ /opt/archify-review/
+# The plugin's own layout: archify.mjs reads the plugin version from skills/../../.claude-plugin/plugin.json
+# and stamps it on every viewer it builds.
+COPY .claude-plugin/plugin.json /opt/archify-review/.claude-plugin/plugin.json
+COPY skills/archify-review/ /opt/archify-review/skills/archify-review/
 COPY --from=build /out/review-kit /usr/local/bin/review-kit
 COPY container/entry.sh /usr/local/bin/archify-entry
 # archify.mjs calls bin/review-kit, which picks bin/review-kit-linux-<arch>: the one built above.
-RUN ln -s /usr/local/bin/review-kit "/opt/archify-review/bin/review-kit-linux-$(dpkg --print-architecture)"
+RUN ln -s /usr/local/bin/review-kit "/opt/archify-review/skills/archify-review/bin/review-kit-linux-$(dpkg --print-architecture)"
 # The launchers use this image only when its archify-review.version label matches the plugin's version;
 # the build sets it with --label, since a LABEL from an ARG is served stale from the layer cache.
 # Chromium runs as root in the container, which its sandbox refuses; the container is the sandbox.

@@ -34,7 +34,7 @@
 
    ```
    podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9
-   podman pull ghcr.io/phelixtw/archify-review:2.10.0
+   podman pull ghcr.io/phelixtw/archify-review:2.10.1
    ```
 
    如果使用 Docker，請改用 `docker pull`。
@@ -42,7 +42,7 @@
 5. 啟動新的 Claude Code session。agent-perform 會在這時啟動 dashboard 容器；如果還沒有映像檔，就會下載該 plugin 版本的映像檔。archify-review 則會在第一次執行時下載映像檔。
 6. 確認 plugin 可用：
    - agent-perform：執行 `/agent-perform:setup`。這會檢查容器引擎、dashboard 和 `bin/ap`。你也可以確認 `curl -s -D - -o /dev/null http://localhost:8787/health` 回傳 `X-AP-Container: 1`、`podman ps` 或 `docker ps` 列出 `agent-perform-dashboard`，並確認瀏覽器能開啟 `http://localhost:8787`。
-   - archify-review：執行 `podman run --rm ghcr.io/phelixtw/archify-review:2.10.0 doctor`（或把 `podman` 換成 `docker`）；最後應顯示 `Archify is ready.`。接著在 repository 中執行 `/archify-review <commit sha>`。
+   - archify-review：執行 `podman run --rm ghcr.io/phelixtw/archify-review:2.10.1 doctor`（或把 `podman` 換成 `docker`）；最後應顯示 `Archify is ready.`。接著在 repository 中執行 `/archify-review <commit sha>`。
 
 ## 更新
 

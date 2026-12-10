@@ -25,13 +25,13 @@ English | [繁體中文](README.zh-TW.md)
 4. Optional: pull the image ahead of time to avoid waiting on first use:
 
    ```
-   podman pull ghcr.io/phelixtw/archify-review:2.10.0
+   podman pull ghcr.io/phelixtw/archify-review:2.10.1
    ```
 
    Use `docker pull` if you use Docker.
 
 5. Run `/archify-review <commit sha>` in a repository. The first run pulls the image if needed.
-6. Check it worked by running `podman run --rm ghcr.io/phelixtw/archify-review:2.10.0 doctor` (or use `docker`). It should end with `Archify is ready.`
+6. Check it worked by running `podman run --rm ghcr.io/phelixtw/archify-review:2.10.1 doctor` (or use `docker`). It should end with `Archify is ready.`
 
 ## Update and roll back
 

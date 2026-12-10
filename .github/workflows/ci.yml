@@ -175,6 +175,9 @@ jobs:
         run: |
           if [ "${{ matrix.app }}" = archify-review ]; then
             docker run --rm "$REF" doctor | tee /dev/stderr | grep -q "Archify is ready."
+            # archify stamps this version on every viewer it builds
+            v="$(docker run --rm --entrypoint node "$REF" -p "require('/opt/archify-review/.claude-plugin/plugin.json').version")"
+            [ "$v" = "$VERSION" ] || { echo "::error::the image's plugin.json says $v"; exit 1; }
           else
             docker run --rm --entrypoint /opt/agent-perform/bin/ap "$REF" --version | tee /dev/stderr | grep -qwF "ap $VERSION"
           fi

@@ -34,7 +34,7 @@ Two Claude Code plugins: one tracks context use; the other turns code reviews in
 
    ```
    podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9
-   podman pull ghcr.io/phelixtw/archify-review:2.10.0
+   podman pull ghcr.io/phelixtw/archify-review:2.10.1
    ```
 
    Use `docker pull` if you use Docker.
@@ -42,7 +42,7 @@ Two Claude Code plugins: one tracks context use; the other turns code reviews in
 5. Start a new Claude Code session. agent-perform starts its dashboard container then, pulling its plugin version's image if needed. archify-review pulls its image on first use.
 6. Check the plugins:
    - agent-perform: run `/agent-perform:setup` to check the engine, dashboard and `bin/ap`. You can also check that `curl -s -D - -o /dev/null http://localhost:8787/health` returns `X-AP-Container: 1`, `podman ps` or `docker ps` lists `agent-perform-dashboard`, and `http://localhost:8787` opens in your browser.
-   - archify-review: run `podman run --rm ghcr.io/phelixtw/archify-review:2.10.0 doctor` (or use `docker`); it should end with `Archify is ready.` Then run `/archify-review <commit sha>` in a repository.
+   - archify-review: run `podman run --rm ghcr.io/phelixtw/archify-review:2.10.1 doctor` (or use `docker`); it should end with `Archify is ready.` Then run `/archify-review <commit sha>` in a repository.
 
 ## Update
 
