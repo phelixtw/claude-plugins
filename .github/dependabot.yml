@@ -1,0 +1,9 @@
+# Weekly update PRs for the GitHub Actions pinned by commit SHA in
+# .github/workflows. Dependabot only opens PRs; nothing auto-merges.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 5

@@ -627,7 +627,20 @@ export class ChromeVisualBrowser {
       // The diagram zoom: the slider scales the diagram, a trackpad pinch (ctrl+wheel) is taken by the diagram, reset restores it.
       var zoomSlider = document.querySelector('.diagram-nav input.zoom-slider'), zoomSvg = document.querySelector('.diagram-container > svg');
       if (zoomSlider && zoomSvg && window.Archify && Archify.zoom) {
-        var relayout = async function () { window.dispatchEvent(new Event('resize')); await new Promise(function (r) { setTimeout(r, 200); }); await frame(); };
+        // A fixed wait alone is not enough on a slow or busy machine: also wait until the
+        // reader and chrome layouts report stable dimensions, as the initial load does.
+        // Bounded: if a layout never reports stable, measure anyway and let the check decide.
+        var stable = function (name) {
+          var layout = Archify[name];
+          if (!layout || typeof layout.whenStable !== 'function') return Promise.resolve();
+          return Promise.race([layout.whenStable().catch(function () {}), new Promise(function (r) { setTimeout(r, 3000); })]);
+        };
+        var relayout = async function () {
+          window.dispatchEvent(new Event('resize'));
+          await new Promise(function (r) { setTimeout(r, 200); });
+          await stable('readerLayout'); await stable('viewerChromeLayout'); await stable('readerLayout');
+          await frame();
+        };
         await relayout();
         var fittedH = parseFloat(getComputedStyle(zoomSvg).height);
         var w0 = zoomSvg.getBoundingClientRect().width;
