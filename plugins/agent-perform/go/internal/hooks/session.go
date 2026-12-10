@@ -30,8 +30,15 @@ func tilde(p string) string {
 	return p
 }
 
-// DashURL is the dashboard; tests point it elsewhere.
-var DashURL = "http://127.0.0.1:8787"
+// DashURL is the dashboard; empty means common.DashURL(). Tests point it elsewhere.
+var DashURL = ""
+
+func dashURL() string {
+	if DashURL != "" {
+		return DashURL
+	}
+	return common.DashURL()
+}
 
 func appendLog(path, text string) {
 	fh, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
@@ -95,7 +102,7 @@ func Nudge() int {
 }
 
 // EnsureDashboard strips text older versions left behind, then makes sure the
-// localhost:8787 dashboard container of this plugin version is up: a container of
+// localhost dashboard container of this plugin version is up: a container of
 // another version, or a dashboard an older plugin ran on the host, is replaced, and
 // a current one makes this a no-op. The dashboard never runs on the host.
 func EnsureDashboard() int {
@@ -105,7 +112,7 @@ func EnsureDashboard() int {
 	ScrubAll(filepath.Join(common.Home(), ".claude"))
 	managed := fileExists(ContainerOnlyFile())
 	client := http.Client{Timeout: 2 * time.Second}
-	if resp, err := client.Get(DashURL + "/health"); err == nil {
+	if resp, err := client.Get(dashURL() + "/health"); err == nil {
 		resp.Body.Close()
 		if resp.Header.Get("X-AP-Container") != "" {
 			// A machine's own deploy decides the version there, so any running version is kept.
@@ -115,7 +122,7 @@ func EnsureDashboard() int {
 		} else {
 			// A dashboard an older plugin ran on the host. Never kill a container's listener: it is
 			// the engine's port forwarder.
-			killListener(8787)
+			killListener(common.DashPort())
 			time.Sleep(time.Second)
 		}
 	}

@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -135,7 +136,7 @@ func first8(s string) string {
 func board(sid, path string) any {
 	base := os.Getenv("AP_DASH_URL")
 	if base == "" {
-		base = "http://127.0.0.1:8787"
+		base = common.DashURL()
 	}
 	return httpJSON(fmt.Sprintf("%s/type?session=%s&path=%s", base, first8(sid), quote(path)), 4*time.Second)
 }
@@ -474,6 +475,8 @@ func Main(stdin string, modOnly bool) int {
 			p := 100 - left
 			ctxPct = &p
 		}
+		// The Mod builds its dashboard links from this line, so they follow the same port.
+		common.Say("dash:http://localhost:" + strconv.Itoa(common.DashPort()))
 		if flags := alerts(ctxPct, cacheLeft, num("ctx_delta"), num("ctx_usual")); len(flags) > 0 {
 			common.Say("alert:" + strings.Join(flags, ","))
 		}

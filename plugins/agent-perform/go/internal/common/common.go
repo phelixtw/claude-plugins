@@ -28,6 +28,30 @@ func Epoch(t time.Time) float64 { return float64(t.UnixNano()) / 1e9 }
 
 func Home() string { return os.Getenv("HOME") }
 
+// DashPort is the dashboard's port on this machine: AGENT_PERFORM_PORT, else the number in
+// ~/.config/agent-perform/port, else 8787. The dashboard listens on 127.0.0.1 only and has no password,
+// so a port is the only thing to choose; anything outside 1024-65535 is ignored.
+func DashPort() int {
+	pick := func(s string) int {
+		if n, err := strconv.Atoi(strings.TrimSpace(s)); err == nil && n >= 1024 && n <= 65535 {
+			return n
+		}
+		return 0
+	}
+	if n := pick(os.Getenv("AGENT_PERFORM_PORT")); n != 0 {
+		return n
+	}
+	if b, err := os.ReadFile(filepath.Join(Home(), ".config", "agent-perform", "port")); err == nil {
+		if n := pick(string(b)); n != 0 {
+			return n
+		}
+	}
+	return 8787
+}
+
+// DashURL is the dashboard's base URL, http://127.0.0.1:<DashPort>.
+func DashURL() string { return "http://127.0.0.1:" + strconv.Itoa(DashPort()) }
+
 // Version is the plugin version bin/ap was built for; main sets it.
 var Version = "dev"
 

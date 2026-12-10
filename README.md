@@ -33,7 +33,7 @@ Two Claude Code plugins: one tracks context use; the other turns code reviews in
 4. Optional: pull the images ahead of time:
 
    ```
-   podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9
+   podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.10
    podman pull ghcr.io/phelixtw/archify-review:2.10.1
    ```
 
@@ -68,7 +68,7 @@ echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/im
 podman rm -f agent-perform-dashboard
 ```
 
-The version shown is an example; list real tags on the [package page](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard). Version 2.1.9 is the first container version, so an older container tag may not exist yet.
+The version shown is an example; list real tags on the [package page](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard). Version 2.1.10 is the first container version, so an older container tag may not exist yet.
 
 To roll back archify-review without downgrading the plugin, pin a full image reference in `~/.config/archify-review/image`. It takes effect on the next run:
 
@@ -110,6 +110,8 @@ Reviews a commit, commit range or Jira ticket's commits in an interactive HTML r
 **Does archify-review work on Windows?** Windows is not tested. WSL with Docker should work for archify-review only.
 
 **Where does the dashboard listen, and what can its container see?** It listens only on `127.0.0.1`. It can see `~/.claude` (read/write), `~/Gits` if it exists, `~/.gitconfig` (read-only), and folders outside `~/.claude` that its symlinks point to (read-only).
+
+**Can the dashboard use another port?** Yes. See [Change the dashboard's port](plugins/agent-perform/README.md#change-the-dashboards-port) for the steps.
 
 ## License
 

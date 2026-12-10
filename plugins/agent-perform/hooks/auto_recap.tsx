@@ -14,9 +14,9 @@ const RECAP = '/recap'
 const COMPACT = '/compact'
 // Divider over the mod, cut to the terminal width.
 const RULE = '─'.repeat(400)
-const DASHBOARD = 'http://localhost:8787/?session='
-const PIPELINE = 'http://localhost:8787/pipeline?session='
-const TOPIC = 'http://localhost:8787/'
+// The dashboard's base URL; bin/ap scorecard --mod reports it on a `dash:` line, so the links follow
+// the port the dashboard was given (AGENT_PERFORM_PORT or ~/.config/agent-perform/port).
+let dashBase = 'http://localhost:8787'
 
 // Stats lines come from the statusline script's --mod mode; always shown.
 let stats: string[] = []
@@ -225,7 +225,9 @@ async function runStats($: EngineInterface): Promise<void> {
   // eslint-disable-next-line no-control-regex
   const all = (res?.stdout ?? '').replace(/\x1b\[[0-9;]*m/g, '').split('\n').filter(l => l.trim())
   const flagged = all.find(l => l.startsWith('alert:'))
-  const lines = all.filter(l => l !== flagged)
+  const dashLine = all.find(l => l.startsWith('dash:'))
+  if (dashLine) dashBase = dashLine.slice('dash:'.length).trim()
+  const lines = all.filter(l => l !== flagged && l !== dashLine)
   if (!res || res.exitCode !== 0 || lines.length === 0) {
     // A stale countdown would run out and show a false expiry.
     if (cacheEndMs !== null && /^Cache /.test(row1[2] ?? '')) row1[2] = 'Cache --'
@@ -360,7 +362,7 @@ export const register: Register = (on, options) => {
 
   on('ui.render', { component: 'Pane', requestId: HISTORY }, async ($, e) => {
     const shortId = statsSid.slice(0, 8)
-    const links = { session: shortId ? `${DASHBOARD}${shortId}` : '', pipeline: shortId ? `${PIPELINE}${shortId}` : '' }
+    const links = { session: shortId ? `${dashBase}/?session=${shortId}` : '', pipeline: shortId ? `${dashBase}/pipeline?session=${shortId}` : '' }
     const columns = e.props.bodyColumns ?? (e.viewport?.columns ?? 80)
     return drawHistory($, log, { el: $.ui.resolve(e), now: await $.clock.now(), columns, rows: e.props.scroll.bodyRows, links, cwd, open: opener($) })
   })
@@ -382,8 +384,8 @@ export const register: Register = (on, options) => {
     const pager = (name: string): Pager => ({ page: pageOf[name] ?? 0, flip: page => { pageOf[name] = page; redraw($) } })
     const p = liveRow1(now)
     const r2 = parseRow2(stats, p, shortId)
-    const dash = shortId ? `${DASHBOARD}${shortId}` : ''
-    const turnUrl = r2.turn ? `${PIPELINE}${shortId}&turn=${r2.turn}` : ''
+    const dash = shortId ? `${dashBase}/?session=${shortId}` : ''
+    const turnUrl = r2.turn ? `${dashBase}/pipeline?session=${shortId}&turn=${r2.turn}` : ''
     // Context and Cache are standing state and stay lit; only the per-turn burst waits for its turn to end.
     const alert = (name: string) => alertNames.includes(name) && !(alertsHeld && name === 'burst')
     const quota = (idx: number) => /^\w+ .*$/.exec(p[idx] ?? '')?.[0]
@@ -405,8 +407,8 @@ export const register: Register = (on, options) => {
     }]
     const row2Cells = [
       ...ctx,
-      ...scroll('cache', r2.cache?.text, go(`${TOPIC}context?focus=cachebreak`), r2.cache?.isExpired ? 'dire' : alert('cache') ? 'warning' : 'plain'),
-      ...scroll('delegate', r2.delegate ?? undefined, go(`${TOPIC}delegate`)),
+      ...scroll('cache', r2.cache?.text, go(`${dashBase}/context?focus=cachebreak`), r2.cache?.isExpired ? 'dire' : alert('cache') ? 'warning' : 'plain'),
+      ...scroll('delegate', r2.delegate ?? undefined, go(`${dashBase}/delegate`)),
     ]
     // The session id opens its dashboard page, `› #N` that turn's pipeline page.
     const turnLabel = r2.turn ? `› #${r2.turn}` : ''

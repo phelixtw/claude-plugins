@@ -33,7 +33,7 @@
 4. 選擇性步驟：先下載映像檔，避免第一次使用時等待：
 
    ```
-   podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9
+   podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.10
    podman pull ghcr.io/phelixtw/archify-review:2.10.1
    ```
 
@@ -68,7 +68,7 @@ echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/im
 podman rm -f agent-perform-dashboard
 ```
 
-此版本僅為範例；請到[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)查看實際標籤。2.1.9 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。
+此版本僅為範例；請到[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)查看實際標籤。2.1.10 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。
 
 若要回復 archify-review 而不降級外掛，請在 `~/.config/archify-review/image` 指定完整映像檔參照；下次執行時生效：
 
@@ -94,6 +94,24 @@ echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
 ![標在 diff 上的測試覆蓋](plugins/archify-review/readme-assets/06-hops.gif)
 
 **[線上試玩](https://phelixtw.github.io/claude-plugins/demo/zh-TW/)**：一份 Flutter 官方 repo 公開 PR 的報告，不用安裝。 · [完整說明](plugins/archify-review/README.zh-TW.md)
+
+## 常見問題
+
+**這些 plugin 需要 Docker 或 Podman 嗎？** 需要。使用任一 plugin 前，請先安裝並啟動其中一種。如果兩者都有安裝，plugin 會使用 Podman。
+
+**為什麼第一次執行要等一段時間？** 因為需要下載映像檔：dashboard 約 800 MB，archify-review 約 1.6 GB。你可以在安裝步驟中先下載映像檔。
+
+**已安裝容器引擎，但 dashboard 無法啟動或 archify-review 停止了，該怎麼辦？** 執行 `podman machine start` 或開啟 Docker Desktop，接著啟動新的 Claude Code 工作階段或重試。
+
+**為什麼 archify-review 看不到我的 repository 或報告？** 它的容器只能存取家目錄、目前資料夾或 `TMPDIR` 底下的檔案。請將檔案移到其中一處。
+
+**agent-perform 能在 Intel Mac 上使用嗎？** 不行。它的 `bin/ap` 元件僅支援 Apple Silicon。archify-review 則透過 `linux/amd64` 映像檔支援 Intel Mac。
+
+**archify-review 能在 Windows 上使用嗎？** Windows 尚未測試。使用 Docker 的 WSL 應可執行 archify-review，但僅限 archify-review。
+
+**dashboard 會在哪裡監聽？容器可以看到哪些內容？** 它只會在 `127.0.0.1` 上監聽。它可以存取 `~/.claude`（讀寫）、存在時的 `~/Gits`、`~/.gitconfig`（唯讀），以及 `~/.claude` 以外、由其符號連結指向的資料夾（唯讀）。
+
+**dashboard 可以使用其他連接埠嗎？** 可以，請參閱[更換 dashboard 的連接埠](plugins/agent-perform/README.zh-TW.md#更換-dashboard-的連接埠)。
 
 ## 授權
 

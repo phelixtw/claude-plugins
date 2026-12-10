@@ -15,7 +15,9 @@ Run these checks and report each as ✅ / ❌ in one line:
 1. Container engine: `command -v podman || command -v docker` (also look in /opt/homebrew/bin,
    /usr/local/bin and /Applications/Docker.app/Contents/Resources/bin). The dashboard runs only in a
    container; without Podman or Docker it never starts.
-2. Dashboard: `curl -s -m 2 -D - -o /dev/null localhost:8787/health` answers with `X-AP-Container: 1`.
+2. Dashboard: `curl -s -m 2 -D - -o /dev/null localhost:<port>/health` answers with `X-AP-Container: 1`.
+   The port is 8787 unless `AGENT_PERFORM_PORT` or `~/.config/agent-perform/port` sets another one
+   (1024-65535); the dashboard, its container and the Claude Mod's links all follow that setting.
 3. bin/ap: `"$ROOT/bin/ap" --version` where
    `ROOT=$(ls -d ~/.claude/plugins/cache/*/agent-perform/*/ | sort -V | tail -1)`.
    The per-call hooks (poll gate, Claude Mod/statusline, `/context` probe) run as

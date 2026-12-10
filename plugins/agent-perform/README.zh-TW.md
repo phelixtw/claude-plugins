@@ -71,7 +71,23 @@ echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/im
 podman rm -f agent-perform-dashboard
 ```
 
-此版本僅為範例；實際標籤請見[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)。2.1.9 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。刪除設定檔即可改回使用外掛版本。
+此版本僅為範例；實際標籤請見[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)。2.1.10 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。刪除設定檔即可改回使用外掛版本。
+
+## 更換 dashboard 的連接埠
+
+1. 選擇 1024 到 65535 之間的連接埠，預設值是 8787。
+2. 可將連接埠寫入 `~/.config/agent-perform/port`：
+   ```sh
+   mkdir -p ~/.config/agent-perform && echo 9100 > ~/.config/agent-perform/port
+   ```
+   或在啟動 Claude Code 的環境中設定 `AGENT_PERFORM_PORT=9100`。環境變數的優先順序高於檔案。無效的值會被忽略，並使用預設值。
+3. 移除正在執行的容器：
+   ```sh
+   podman rm -f agent-perform-dashboard
+   ```
+   如果使用 Docker，請改執行 `docker rm -f agent-perform-dashboard`。
+4. 重新啟動 Claude Code session。SessionStart hook 會用新的連接埠啟動容器。請前往 `http://localhost:<port>` 開啟 dashboard。Claude Mod 中的連結也會使用相同的連接埠。
+5. 健康檢查網址也要使用新的連接埠：`curl -s -D - -o /dev/null http://localhost:<port>/health`。
 
 ## Claude Mod：輸入框上方的即時數字
 
@@ -160,17 +176,19 @@ Claude Mod 在輸入框上方顯示即時數字和 Claude Code 正在做的事�
 
 **我想檢查整套 Claude Code 設定。** `/agent-perform:doctor` 會唯讀檢查設定、CLAUDE.md、rules、skills、hooks、subagent 和 permissions，並列出可以調整的項目。
 
-**為什麼 dashboard 第一次啟動要等一段時間？** 因為它會下載約 800 MB 的映像檔。你可以先執行 `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9`（使用 Docker 時改用 `docker pull`）。
+**為什麼 dashboard 第一次啟動要等一段時間？** 因為它會下載約 800 MB 的映像檔。你可以先執行 `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.10`（使用 Docker 時改用 `docker pull`）。
 
 **如果沒有安裝 Podman 或 Docker 怎麼辦？** 請安裝並啟動其中一種，再啟動新的 Claude Code session。
 
 **為什麼 Optimize 頁面的 Run 按鈕不能用？** Run 按鈕需要 Claude token。請依照「安裝」中的選擇性步驟建立 token，並傳給 dashboard。沒有 token 時，其他功能仍可使用，但按鈕會顯示錯誤。
 
+**可以不用 8787 這個連接埠嗎？** 可以。請依照[更換 dashboard 的連接埠](#更換-dashboard-的連接埠)設定 1024 到 65535 之間的連接埠，然後重新啟動 dashboard。
+
 ## 需求
 
 - Claude Code，以及已安裝並啟動的 Docker Desktop 或 Podman。如果兩者都有安裝，plugin 會使用 Podman。
 - Apple Silicon 的 Mac（darwin/arm64）；`bin/ap` 僅支援這個平台。
-- Port 8787 必須可用。
+- dashboard 使用的連接埠（預設為 8787，除非另有設定）必須可用。
 
 ## 進階
 

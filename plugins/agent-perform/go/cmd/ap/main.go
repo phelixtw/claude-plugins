@@ -109,7 +109,7 @@ func serveDashboard(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: ap dashboard --serve [port]")
 		return 64
 	}
-	port := 8787
+	port := common.DashPort()
 	if i+1 < len(args) {
 		if n, err := strconv.ParseUint(args[i+1], 10, 31); err == nil {
 			port = int(n)

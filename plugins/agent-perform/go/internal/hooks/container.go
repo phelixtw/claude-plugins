@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"agentperform/internal/common"
@@ -40,7 +41,7 @@ func findEngine() string {
 }
 
 // NoEngineMessage tells the user what to install; the dashboard has no host fallback.
-const NoEngineMessage = "agent-perform's dashboard (localhost:8787) runs in a container, and neither Podman nor Docker is installed. " +
+const NoEngineMessage = "agent-perform's localhost dashboard runs in a container, and neither Podman nor Docker is installed. " +
 	"Install one, then start a new Claude Code session: Podman (`brew install podman`, then `podman machine init` and `podman machine start`) " +
 	"or Docker Desktop (https://www.docker.com/products/docker-desktop/). The Claude Mod above the prompt works without them."
 
@@ -84,10 +85,11 @@ func tokenArgs(engine string) (args []string, env string, ok bool) {
 // dashRunArgs are the arguments of `<engine> run` for the dashboard image ref, with extra (the token
 // arguments) before the image. Every mounted folder keeps its host path, so the paths the dashboard
 // shows and opens are the host's.
-func dashRunArgs(home, ref, tz string, extra ...string) []string {
+func dashRunArgs(home, ref, tz string, port int, extra ...string) []string {
+	p := strconv.Itoa(port) // the same number inside: the dashboard checks the Host header against it
 	// Docker brings "always" containers back when its engine starts; under Podman the next session's hook does.
 	args := []string{"run", "-d", "--name", dashContainer, "--restart", "always",
-		"-p", "127.0.0.1:8787:8787", "-e", "HOME=" + home, "-e", "TZ=" + tz,
+		"-p", "127.0.0.1:" + p + ":" + p, "-e", "HOME=" + home, "-e", "TZ=" + tz,
 		"-v", filepath.Join(home, ".claude") + ":" + filepath.Join(home, ".claude")}
 	if st, err := os.Stat(filepath.Join(home, "Gits")); err == nil && st.IsDir() { // the optimize page's fixes edit clones there
 		g := filepath.Join(home, "Gits")
@@ -101,7 +103,7 @@ func dashRunArgs(home, ref, tz string, extra ...string) []string {
 		args = append(args, "-v", d+":"+d+":ro")
 	}
 	args = append(args, extra...)
-	return append(args, ref, "8787")
+	return append(args, ref, p)
 }
 
 // linkedDirs are the folders outside ~/.claude that its symlinks point into (skills kept by a
@@ -166,7 +168,7 @@ func startDashContainer(engine string) {
 	if token != "" {
 		os.Setenv("CLAUDE_CODE_OAUTH_TOKEN", token) // read by `-e CLAUDE_CODE_OAUTH_TOKEN` in the engine child only
 	}
-	for _, a := range dashRunArgs(common.Home(), ref, localTZ(), extra...) {
+	for _, a := range dashRunArgs(common.Home(), ref, localTZ(), common.DashPort(), extra...) {
 		run = append(run, q(a))
 	}
 	e := q(engine)

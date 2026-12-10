@@ -71,7 +71,23 @@ echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/im
 podman rm -f agent-perform-dashboard
 ```
 
-The version shown is an example; see [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard) for real tags. Version 2.1.9 is the first container version, so an older container tag may not exist yet. Delete the file to follow the plugin version again.
+The version shown is an example; see [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard) for real tags. Version 2.1.10 is the first container version, so an older container tag may not exist yet. Delete the file to follow the plugin version again.
+
+## Change the dashboard's port
+
+1. Choose a port from 1024 to 65535. The default is 8787.
+2. Set the port either by writing it to `~/.config/agent-perform/port`:
+   ```sh
+   mkdir -p ~/.config/agent-perform && echo 9100 > ~/.config/agent-perform/port
+   ```
+   Or set `AGENT_PERFORM_PORT=9100` in the environment Claude Code starts from. The environment variable takes priority over the file. Invalid values are ignored and the default is used.
+3. Remove the running container:
+   ```sh
+   podman rm -f agent-perform-dashboard
+   ```
+   If you use Docker, run `docker rm -f agent-perform-dashboard` instead.
+4. Start a new Claude Code session. The SessionStart hook starts the container on the new port. Open the dashboard at `http://localhost:<port>`. The Claude Mod links use the same port.
+5. Use the new port in the health check: `curl -s -D - -o /dev/null http://localhost:<port>/health`.
 
 ## The Claude Mod: live numbers above the prompt
 
@@ -162,17 +178,19 @@ The footer lists setup changes detected automatically from transcripts (which li
 
 **I want to check my whole Claude Code setup.** `/agent-perform:doctor` does a read-only check of settings, CLAUDE.md, rules, skills, hooks, subagents and permissions, and lists what you could change.
 
-**Why does the dashboard take a while to start the first time?** It downloads an image of about 800 MB. You can pull it ahead of time with `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9` (or use `docker pull`).
+**Why does the dashboard take a while to start the first time?** It downloads an image of about 800 MB. You can pull it ahead of time with `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.10` (or use `docker pull`).
 
 **What if neither Podman nor Docker is installed?** Install one, start it, then start a new Claude Code session.
 
 **Why don't the Optimize page's Run buttons work?** The Run buttons need a Claude token. Follow the optional setup step under Install to create and pass it to the dashboard. Without a token, other features still work, but the Run buttons report an error.
 
+**Can I use another port than 8787?** Yes. Follow [Change the dashboard's port](#change-the-dashboards-port) to set a port from 1024 to 65535 and restart the dashboard.
+
 ## Requirements
 
 - Claude Code and Docker Desktop or Podman, installed and running. If both are installed, the plugin uses Podman.
 - An Apple Silicon Mac (darwin/arm64); `bin/ap` is built for this platform only.
-- Port 8787 must be free.
+- The dashboard's port (8787 unless changed) must be free.
 
 ## Advanced
 

@@ -207,7 +207,7 @@ func TestDashRunArgsMountsLinkedSkills(t *testing.T) {
 	os.MkdirAll(shared, 0o755)
 	os.MkdirAll(filepath.Join(home, ".claude", "skills"), 0o755)
 	os.Symlink(shared, filepath.Join(home, ".claude", "skills", "grill"))
-	args := strings.Join(dashRunArgs(home, DashImage+":9.9.9", "Asia/Taipei"), " ")
+	args := strings.Join(dashRunArgs(home, DashImage+":9.9.9", "Asia/Taipei", 8787), " ")
 	d := filepath.Join(home, ".config", "skillshare", "skills")
 	for _, want := range []string{"-p 127.0.0.1:8787:8787", "-v " + d + ":" + d + ":ro", DashImage + ":9.9.9 8787", "TZ=Asia/Taipei"} {
 		if !strings.Contains(args, want) {
@@ -301,7 +301,7 @@ func TestBrokenContainerOfTheRightImageIsReplaced(t *testing.T) {
 
 func TestTokenReachesTheContainerOnlyAsAnEnvironmentVariable(t *testing.T) {
 	home := tempHome(t)
-	args := strings.Join(dashRunArgs(home, DashImage+":9.9.9", "UTC", "--secret", TokenSecret+",type=env,target=CLAUDE_CODE_OAUTH_TOKEN"), " ")
+	args := strings.Join(dashRunArgs(home, DashImage+":9.9.9", "UTC", 8787, "--secret", TokenSecret+",type=env,target=CLAUDE_CODE_OAUTH_TOKEN"), " ")
 	if !strings.Contains(args, "--secret "+TokenSecret+",type=env,target=CLAUDE_CODE_OAUTH_TOKEN "+DashImage) {
 		t.Errorf("the token secret is not passed before the image:\n%s", args)
 	}
