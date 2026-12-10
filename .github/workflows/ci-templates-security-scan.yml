@@ -113,6 +113,9 @@ jobs:
           failed=0
           scanned=0
           if [ -n "$BINARIES" ]; then
+            for b in $BINARIES; do
+              [ -e "$b" ] || { echo "::error::govulncheck-binaries: '$b' does not exist."; exit 1; }
+            done
             # shellcheck disable=SC2086
             while IFS= read -r bin; do
               go version -m "$bin" >/dev/null 2>&1 || continue # not a Go binary
@@ -131,7 +134,7 @@ jobs:
           fi
           for d in $DIRS; do
             if [ "$auto" = true ] && ! (cd "$d" && go build -o "$(mktemp -d)/" ./... >/dev/null 2>&1); then
-              echo "source of $d does not build for ${GOOS:-this runner}; scan its shipped binaries with govulncheck-binaries"
+              echo "::warning::source of $d does not build for ${GOOS:-this runner}; skipped (scan its shipped binaries with govulncheck-binaries)"
               continue
             fi
             echo "::group::govulncheck source $d"
