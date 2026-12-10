@@ -417,12 +417,16 @@ func View(k pipeKey, probe Probe) string {
 	}
 	var fkeys []string // lens key of each finding
 	if t != nil {
-		span := turnSpan(t)
+		// The session page's row adds the subagents' end through attachDelegation;
+		// this Turn comes from one file's parse, so add it from subs the same way.
+		end := t.DEnd
 		sc, scalls := 0.0, 0
 		for _, x := range subs {
 			sc += x.num("cost")
 			scalls += int(x.num("calls"))
+			end = endAfter(end, x.num("start"), x.num("secs"))
 		}
+		span := max(t.E2E, end-t.At)
 		win := t.Window
 		if win == 0 {
 			win = 1_000_000
@@ -558,8 +562,18 @@ func View(k pipeKey, probe Probe) string {
 		if win == 0 {
 			win = 1_000_000
 		}
-		lede = `<p class="lede">「` + Esc(py.Head(orStr(cleanOpening(t.Prompt), "（指令輸出）"), 24)) + `」這一句花了 <b>` + money(spend0) + `</b>；送出時 context 已經佔視窗 ` + pct0(float64(c.total), float64(win)) + `（` + toks(pi(c.total)) + `）`
-		if tr := toolResultTok(items); tr > 0 && c.total > 0 {
+		// The session page's row shows the turn's largest call; say that number
+		// here too, and the last call's size when the chart below differs from it.
+		lede = `<p class="lede">「` + Esc(py.Head(orStr(cleanOpening(t.Prompt), "（指令輸出）"), 24)) + `」這一句花了 <b>` + money(spend0) + `</b>；`
+		switch peak, last := toks(pi(t.CtxPeak)), toks(pi(c.total)); {
+		case t.CtxPeak == 0:
+			lede += `這個回合的 API 呼叫沒有回報用量（呼叫失敗，沒有用掉 token）；下面的 context 是照對話內容估的`
+		case peak == last:
+			lede += `送出時 context 已經佔視窗 ` + pct0(float64(t.CtxPeak), float64(win)) + `（` + peak + `）`
+		default:
+			lede += `這個回合 context 最大到 ` + peak + `（視窗的 ` + pct0(float64(t.CtxPeak), float64(win)) + `），最後一次送出時是 ` + last
+		}
+		if tr := toolResultTok(items); tr > 0 && c.total > 0 && t.CtxPeak > 0 {
 			lede += `，其中 ` + pct0(float64(tr), float64(c.total)) + ` 是工具讀回來的內容`
 		}
 		lede += `。</p>`
@@ -589,7 +603,7 @@ func View(k pipeKey, probe Probe) string {
 			{"api", "依 API", cap("這個回合每一次 API 呼叫") + tcRender(tc, "回合", growthPane(inTurnCalls(calls), nil), apiSection(items, calls, turn, true, tc))}},
 			ctxHead(path, turn, items, calls, c)+ageLegend(true), tool.tab()) +
 		subFold + problems +
-		turnChart(addedByTurn(items), meta, turn, py.Head(sid, 8), toks(pi(c.total))) +
+		turnChart(meta, turn, py.Head(sid, 8), promptPeaks(got, meta)) +
 		fold("依據與門檻（顯示上限、重送上界、tokenizer 校正）", note+refs.Section(mainItems(c)))
 }
 
@@ -649,4 +663,24 @@ func statOK(p string) (int64, error) {
 		return 0, err
 	}
 	return st, nil
+}
+
+// promptPeaks is each prompt's largest context from the session's turns, keyed
+// by prompt number; turns are matched by time since the session's numbering
+// skips prompts without an API call.
+func promptPeaks(got *Session, meta *Meta) map[int]int64 {
+	out := map[int]int64{}
+	if got == nil {
+		return out
+	}
+	at := map[float64]int64{}
+	for _, t := range got.Turns {
+		at[t.At] = t.CtxPeak
+	}
+	for n, p := range meta.PromptAt {
+		if p != nil {
+			out[n+1] = at[*p]
+		}
+	}
+	return out
 }

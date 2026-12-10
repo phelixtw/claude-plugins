@@ -7,7 +7,7 @@
 //	ap scorecard [--mod]             mod
 //	ap statusline                     legacy statusLine command
 //	ap doctor                         /agent-perform:doctor
-//	ap dashboard --serve [port]       localhost dashboard (default 8787)
+//	ap dashboard --serve [port]       localhost dashboard (default common.DashPort: 8787 unless configured)
 //
 // Build (from go/, needs cgo):
 //
@@ -37,6 +37,7 @@ import (
 var version = "dev"
 
 func main() {
+	common.Version = version
 	signal.Ignore(syscall.SIGPIPE) // a closed stdout (statusline piped to head) is not an error
 	os.Exit(run(os.Args[1:], os.Stdin))
 }
@@ -97,7 +98,7 @@ func run(args []string, stdin io.Reader) int {
 }
 
 // serveDashboard is `ap dashboard`: --serve takes the next argument as
-// the port when it is all digits, else 8787.
+// the port when it is all digits, else common.DashPort().
 func serveDashboard(args []string) int {
 	if slices.Contains(args, "--refresh-stats") {
 		dash.RefreshStats()
@@ -108,7 +109,7 @@ func serveDashboard(args []string) int {
 		fmt.Fprintln(os.Stderr, "usage: ap dashboard --serve [port]")
 		return 64
 	}
-	port := 8787
+	port := common.DashPort()
 	if i+1 < len(args) {
 		if n, err := strconv.ParseUint(args[i+1], 10, 31); err == nil {
 			port = int(n)

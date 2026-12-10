@@ -1,6 +1,69 @@
 [English](README.md) | 繁體中文
 
-> 安裝：`/plugin marketplace add phelixtw/claude-plugins`，再 `/plugin install archify-review@phelix-plugins`，並安裝 code-review-graph：`uv tool install code-review-graph`（只裝 CLI；不要執行它的 `install` 子指令，那會改寫目標 repo 的 `.mcp.json`、`.claude/` 與 `CLAUDE.md`）；使用：`/archify-review`。`review-kit` 內附 macOS（arm64、x86_64）與 Linux（amd64、arm64）執行檔；其他平台需安裝 Go，Windows 需用 WSL 或 Git Bash。產生報告後的 `visual-check` 需要 Chrome 或 Chromium（找不到時設 `ARCHIFY_CHROME`）。
+## 需求
+
+- Claude Code。
+- 已安裝並啟動 Docker Desktop 或 Podman。如果兩者都有安裝，plugin 會使用 Podman。
+- macOS 或 Linux，架構為 `arm64` 或 `amd64`。
+- Repository 和輸出檔案請放在家目錄、目前資料夾或 `TMPDIR` 底下，讓容器可以存取。在 macOS 上，請保留 Docker Desktop 或 Podman 預設的 `/Users` 檔案分享設定。
+
+## 安裝
+
+1. 安裝並啟動 Docker Desktop 或 Podman。
+2. 在 Claude Code 加入 marketplace：
+
+   ```
+   /plugin marketplace add phelixtw/claude-plugins
+   ```
+
+3. 安裝 plugin：
+
+   ```
+   /plugin install archify-review@phelix-plugins
+   ```
+
+4. 選擇性步驟：先下載映像檔，避免第一次使用時等待：
+
+   ```
+   podman pull ghcr.io/phelixtw/archify-review:2.10.1
+   ```
+
+   如果使用 Docker，請改用 `docker pull`。
+
+5. 在 repository 中執行 `/archify-review <commit sha>`。如果尚未下載映像檔，第一次執行時會下載。
+6. 執行 `podman run --rm ghcr.io/phelixtw/archify-review:2.10.1 doctor` 確認安裝成功（或使用 `docker`）；最後應顯示 `Archify is ready.`。
+
+## 更新與回復版本
+
+請在 Claude Code 執行：
+
+```
+/plugin marketplace update phelix-plugins
+/plugin update archify-review@phelix-plugins
+```
+
+下次執行時會使用新版映像檔。確認更新正常後，可用 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
+
+若要回復版本而不降級外掛，請將完整映像檔參照寫入 `~/.config/archify-review/image`；下次執行時生效：
+
+```
+mkdir -p ~/.config/archify-review
+echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
+```
+
+此版本僅為範例；實際標籤請見[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/archify-review)。刪除設定檔即可改回使用外掛版本。
+
+## 常見問題
+
+**需要在電腦安裝 code-review-graph、Chrome 或 Go 嗎？** 不需要。報告工具包含 code-review-graph、headless Chromium 和 review-kit，都在 `ghcr.io/phelixtw/archify-review:<plugin version>` 中執行。
+
+**為什麼第一次執行要等一段時間？** 因為會下載約 1.6 GB 的映像檔。可依照上方的選擇性步驟先下載。
+
+**Plugin 說容器引擎已安裝但沒有啟動，怎麼辦？** 執行 `podman machine start` 或開啟 Docker Desktop，然後再試一次。
+
+**為什麼容器找不到 repository 或輸出檔案？** 容器只能看到已分享的資料夾。請將 repository 和輸出檔案放在家目錄、目前資料夾或 `TMPDIR` 底下；在 macOS 上，也請保留預設的 `/Users` 檔案分享設定。
+
+**支援 Windows 嗎？** Windows 尚未測試。使用 Docker 的 WSL 應該可以執行 archify-review。
 
 # Archify Review：Code Review 報告
 

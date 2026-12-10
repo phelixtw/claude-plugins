@@ -460,7 +460,7 @@ func installedSkills() []skillInfo {
 		if name == "" {
 			name = filepath.Base(filepath.Dir(p))
 		}
-		born := birthTime(st)
+		born := birthTime(p, st)
 		old := found[name]
 		if old == nil {
 			found[name] = &skillInfo{name, front(head, "description"), born}

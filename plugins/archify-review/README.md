@@ -1,6 +1,69 @@
 English | [繁體中文](README.zh-TW.md)
 
-> Install: `/plugin marketplace add phelixtw/claude-plugins`, then `/plugin install archify-review@phelix-plugins`, and install code-review-graph with `uv tool install code-review-graph` (CLI only; do not run its `install` subcommand, which rewrites the target repo's `.mcp.json`, `.claude/` and `CLAUDE.md`). Usage: `/archify-review`. `review-kit` ships binaries for macOS (arm64, x86_64) and Linux (amd64, arm64); other platforms need Go, and Windows needs WSL or Git Bash. The `visual-check` that runs after a report is generated needs Chrome or Chromium (set `ARCHIFY_CHROME` if it is not found).
+## Requirements
+
+- Claude Code.
+- Docker Desktop or Podman, installed and running. If both are installed, the plugin uses Podman.
+- macOS or Linux with `arm64` or `amd64`.
+- Keep repositories and output files under your home folder, the current folder or `TMPDIR`, where the container can access them. On macOS, keep Docker Desktop or Podman's default `/Users` file sharing enabled.
+
+## Install
+
+1. Install and start Docker Desktop or Podman.
+2. Add the marketplace in Claude Code:
+
+   ```
+   /plugin marketplace add phelixtw/claude-plugins
+   ```
+
+3. Install the plugin:
+
+   ```
+   /plugin install archify-review@phelix-plugins
+   ```
+
+4. Optional: pull the image ahead of time to avoid waiting on first use:
+
+   ```
+   podman pull ghcr.io/phelixtw/archify-review:2.10.1
+   ```
+
+   Use `docker pull` if you use Docker.
+
+5. Run `/archify-review <commit sha>` in a repository. The first run pulls the image if needed.
+6. Check it worked by running `podman run --rm ghcr.io/phelixtw/archify-review:2.10.1 doctor` (or use `docker`). It should end with `Archify is ready.`
+
+## Update and roll back
+
+To update, run these commands in Claude Code:
+
+```
+/plugin marketplace update phelix-plugins
+/plugin update archify-review@phelix-plugins
+```
+
+The new image is used on the next run. Remove old images after you are happy with the update with `podman image prune` or `docker image prune -a`.
+
+To roll back without downgrading the plugin, write a full image reference to `~/.config/archify-review/image`; it takes effect on the next run:
+
+```
+mkdir -p ~/.config/archify-review
+echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
+```
+
+This version is an example; see [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/archify-review) for real tags. Delete the file to follow the plugin version again.
+
+## FAQ
+
+**Do I need to install code-review-graph, Chrome or Go on my computer?** No. The report tools, including code-review-graph, headless Chromium and review-kit, run in `ghcr.io/phelixtw/archify-review:<plugin version>`.
+
+**Why does the first run take a while?** It downloads an image of about 1.6 GB. You can pull it ahead of time using the optional step above.
+
+**The plugin says the engine is installed but not running. What should I do?** Start Podman with `podman machine start` or open Docker Desktop, then retry.
+
+**Why can't the container find my repository or output files?** The container only sees shared folders. Keep repositories and outputs under your home folder, the current folder or `TMPDIR`; on macOS, keep the default `/Users` file sharing enabled.
+
+**Do you support Windows?** Windows is not tested. WSL with Docker should work for archify-review.
 
 # Archify Review: code review reports
 

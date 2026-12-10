@@ -22,14 +22,14 @@ Use this bounded path for ordinary generation. Do not read the optional Viewer R
 4. Validate after every candidate edit and immediately before handoff:
 
    ```bash
-   node bin/archify.mjs validate <type> <candidate.json> --quality showcase --json
+   bin/archify validate <type> <candidate.json> --quality showcase --json
    ```
 
    A receipt that lists only the basic checks is basic validation, never showcase acceptance. A showcase pass must report every artifact check as passed (the receipt's `checks` list), with 0 composition errors and 0 warnings. If the candidate omits or misspells the exact `meta.quality_profile` field, fix it before geometry. A passing final validation freezes the candidate: never edit it afterward.
 5. For a delivered HTML, `deliver` is the final acceptance command:
 
    ```bash
-   node bin/archify.mjs deliver <type> <candidate.json> <output.html> --quality showcase --json
+   bin/archify deliver <type> <candidate.json> <output.html> --quality showcase --json
    ```
 
    A non-zero exit can never be described as success. A failed delivery preserves any previous output, so do not run `visual-check` on that path: it would inspect the stale last-good artifact, not the failed candidate. If validation fails, change only the diagnosed `subject`, verify `evidence`, choose from `supportedFixes`, and rerun. Continue validation correction while the objective error count reaches a new minimum. If two consecutive rounds do not improve that best count, stop and report the unresolved diagnostics truthfully.
@@ -64,7 +64,7 @@ Use `validate` during repair and `deliver` once for final acceptance. Delivery f
 After delivery, collect bounded desktop evidence without modifying or rerendering the trusted HTML:
 
 ```bash
-node bin/archify.mjs visual-check <output.html> --json
+bin/archify visual-check <output.html> --json
 ```
 
 `visual-check` collects automated browser evidence from the exact delivered HTML without modifying or rerendering it. Its machine-readable measurements and screenshots do not approve perceptual polish. Follow `references/delivery-contract.md` for the canonical receipt fields, coverage, sidecars, exit behavior, and supplementary manual-record requirements.
@@ -81,11 +81,11 @@ Read `references/viewer-runtime.md` only when the user explicitly asks about mot
 
 ## Code review diagrams
 
-Use `architecture` with `meta.locale` set to the user's language. For a Jira ticket, collect every commit from its comments and `git log --all --grep=<ticket>`; for a Story or Epic, do the same for every subtask key, since commits usually carry the subtask key. For a Task or Subtask, also read its parent Story (goal, acceptance criteria, linked Figma frames, localization strings, analytics events) as context, but keep the report on this task's change: its purpose card and review findings cover only the part of the story this task does. For a commit range `<sha1>..<sha2>`, follow "Reviewing a range by feature" below. Follow `references/code-review-pipeline.md` (multi-agent stages, review, fix rounds). The main agent only orchestrates and assembles; reading diffs, writing flows and every review (code-review, security-review, and the code-smell review for over-engineering by the bundled `references/ponytail-review.md` rules) run in sub-agents, and the TODO card shows them as Code Review, Security Review and Code Smell tabs. For hunks, diffs, `tests` line numbers and caller line numbers use the bundled `bin/review-kit` (`hunks` gives a file changed by several commits one net diff, `diff`, `lines`, `caller`; example: `bin/review-kit lines --hunks hunks.json --file <path> +290..+298,-290`) and never write ad-hoc Python or Node parsing scripts. Keep work files in `~/archify-review/work/` and deliver with `--report <TICKET>` to `~/archify-review/review.html`: one shared viewer, one `reports/<TICKET>.js` per ticket (layout in `references/code-review-pipeline.md`). When the ticket already has a report, continue from it ("Refreshing a review"). Right after `hunks`, run `bin/review-kit risk --repo <repo> --hunks hunks.json --out risk.json` (code-review-graph's blast radius of every changed file). Build the spec by writing a compact `plan.json` (judgment text, layout, `tests`; format and example in `references/code-review-pipeline.md`) and running `bin/review-kit assemble --hunks hunks.json --plan plan.json --risk risk.json --out arch-review.json`; never write your own generator script. Set `meta.platform` to `"app"` (plus `meta.framework: "flutter"` or `meta.webview: true` when they apply) and give every component `layers` in `plan.json` (`{"mvvm": "view"}`, `{"mvvm": "view", "webview": "host"}`, ...; `assemble` writes it to `code.layers`; schemes, tier names and rules in `references/code-review-pipeline.md`; `review-check` R18 errors without them). Then run `node bin/archify.mjs review-check <spec.json> --repo <git repo> [--json]` before `deliver`; it must report 0 errors. Also run the built-in `/code-review` and `/security-review` per `references/code-review-pipeline.md` (Stage 4b) and put their findings in the "Open questions / TODO" card, each item tagged `[low]`/`[medium]`/`[high]` before `[code-review]`/`[security-review]` (R17 enforces it) and sorted most severe first; first switch to the task's repo and branch as that section says.
+Use `architecture` with `meta.locale` set to the user's language. For a Jira ticket, collect every commit from its comments and `git log --all --grep=<ticket>`; for a Story or Epic, do the same for every subtask key, since commits usually carry the subtask key. For a Task or Subtask, also read its parent Story (goal, acceptance criteria, linked Figma frames, localization strings, analytics events) as context, but keep the report on this task's change: its purpose card and review findings cover only the part of the story this task does. For a commit range `<sha1>..<sha2>`, follow "Reviewing a range by feature" below. Follow `references/code-review-pipeline.md` (multi-agent stages, review, fix rounds). The main agent only orchestrates and assembles; reading diffs, writing flows and every review (code-review, security-review, and the code-smell review for over-engineering by the bundled `references/ponytail-review.md` rules) run in sub-agents, and the TODO card shows them as Code Review, Security Review and Code Smell tabs. For hunks, diffs, `tests` line numbers and caller line numbers use the bundled `bin/review-kit` (`hunks` gives a file changed by several commits one net diff, `diff`, `lines`, `caller`; example: `bin/review-kit lines --hunks hunks.json --file <path> +290..+298,-290`) and never write ad-hoc Python or Node parsing scripts. Keep work files in `~/archify-review/work/` and deliver with `--report <TICKET>` to `~/archify-review/review.html`: one shared viewer, one `reports/<TICKET>.js` per ticket (layout in `references/code-review-pipeline.md`). When the ticket already has a report, continue from it ("Refreshing a review"). Right after `hunks`, run `bin/review-kit risk --repo <repo> --hunks hunks.json --out risk.json` (code-review-graph's blast radius of every changed file). Build the spec by writing a compact `plan.json` (judgment text, layout, `tests`; format and example in `references/code-review-pipeline.md`) and running `bin/review-kit assemble --hunks hunks.json --plan plan.json --risk risk.json --out arch-review.json`; never write your own generator script. Set `meta.platform` to `"app"` (plus `meta.framework: "flutter"` or `meta.webview: true` when they apply) and give every component `layers` in `plan.json` (`{"mvvm": "view"}`, `{"mvvm": "view", "webview": "host"}`, ...; `assemble` writes it to `code.layers`; schemes, tier names and rules in `references/code-review-pipeline.md`; `review-check` R18 errors without them). Then run `bin/archify review-check <spec.json> --repo <git repo> [--json]` before `deliver`; it must report 0 errors. Also run the built-in `/code-review` and `/security-review` per `references/code-review-pipeline.md` (Stage 4b) and put their findings in the "Open questions / TODO" card, each item tagged `[low]`/`[medium]`/`[high]` before `[code-review]`/`[security-review]` (R17 enforces it) and sorted most severe first; first switch to the task's repo and branch as that section says.
 
-After a successful `deliver`, always run `node bin/archify.mjs visual-check <out.html> --json` once (add `--report <TICKET>` for a code review report) (required for code review diagrams, even when the request does not mention it) and report its `status`.
+After a successful `deliver`, always run `bin/archify visual-check <out.html> --json` once (add `--report <TICKET>` for a code review report) (required for code review diagrams, even when the request does not mention it) and report its `status`.
 
-Prerequisites (git, the `bin/review-kit` launcher and its platforms, code-review-graph 2.4.x, Chrome for `visual-check`) and the known limits of `review-kit` are listed once, under "review-kit" in `references/code-review-pipeline.md`.
+Prerequisites (Podman or Docker, which run the tools in the archify-review container) and the known limits of `review-kit` are listed once, under "review-kit" in `references/code-review-pipeline.md`.
 
 Spec fields:
 
@@ -137,11 +137,11 @@ Match `edge` to a spec `connections[].id` and `node` to a `components[].id` for 
 
 ## Setup and fallback
 
-Install code-review-graph 2.4.x once with `uv tool install code-review-graph` (CLI only; never run its `install` subcommand, which rewrites the target repo's `.mcp.json`, `.claude/` and `CLAUDE.md`). Verify with:
+The tools run in the archify-review container, so the machine needs Podman or Docker running; the first command pulls the image. When a launcher exits 1 saying neither is installed or the engine is stopped, pass that on to the user and stop. Verify with:
 
 ```bash
-node bin/archify.mjs doctor
-node bin/archify.mjs demo <output-directory>
+bin/archify doctor
+bin/archify demo <output-directory>
 ```
 
 When shell access is unavailable, hand-place architecture SVG into `assets/template.html`, use CSS semantic classes rather than inline colors, and follow the visual review contract in `references/delivery-contract.md`.

@@ -337,6 +337,24 @@ test('a context alert stays lit on the gauge while the next turn runs', SLOW, as
   statsOut = STATS
 })
 
+test('the links follow the port bin/ap reports on its dash: line', SLOW, async ($, on) => {
+  statsOut = STATS + '\ndash:http://localhost:9123'
+  const { clock, runs } = setup(on, 35)
+  await $.turn.complete(TURN)
+  await clock.settle()
+  const ui = await mod($, 400)
+  await ui.press({ key: 'ar-sid' })
+  await ui.press({ key: 'ar-turn' })
+  await clock.settle()
+  expect(runs).toContainEqual(['open', 'http://localhost:9123/?session=3f8a1c2e'])
+  expect(runs).toContainEqual(['open', 'http://localhost:9123/pipeline?session=3f8a1c2e&turn=115'])
+  const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join(' ')
+  expect(texts).not.toContain('dash:')
+  expect(texts).not.toContain('localhost:9123')
+  await ui.unmount()
+  statsOut = STATS + '\ndash:http://localhost:8787'
+})
+
 test('the session id and › #turn open the session and turn pages', SLOW, async ($, on) => {
   const { clock, runs } = setup(on, 35)
   await $.turn.complete(TURN)

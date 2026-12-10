@@ -8,29 +8,86 @@ agent-perform 是一個 Claude Code 的 Claude Mod。它顯示在輸入框上方
 
 ![輸入框上方的 Claude Mod](readme-assets/08-mod.gif)
 
-## 安裝：四步
+## 安裝
 
-1. 加入 marketplace：
+1. 安裝並啟動 Docker Desktop 或 Podman。如果兩者都有安裝，plugin 會使用 Podman。
+2. 加入 marketplace：
 
    ```
    /plugin marketplace add phelixtw/claude-plugins
    ```
 
-2. 安裝：
+3. 安裝 plugin：
 
    ```
    /plugin install agent-perform@phelix-plugins
    ```
 
-3. 開一個新 session，輸入：
+4. 啟動新的 session。SessionStart hook 會啟動 `agent-perform-dashboard` 容器；如果尚未下載該 plugin 版本的映像檔，也會一併下載。Dashboard 會在 `http://localhost:8787` 提供服務。
+5. 執行 `/agent-perform:setup`。它會檢查容器引擎、dashboard 和 `bin/ap`。你也可以在瀏覽器開啟 `http://localhost:8787` 確認。
+   如果要使用 Optimize 頁面的 Run 按鈕，請建立 token，並傳給 dashboard 容器。
 
+   1. 在 Mac 上執行：
+      ```sh
+      claude setup-token
+      ```
+      瀏覽器會開啟並顯示以 `sk-ant-oat` 開頭的 token。這會使用你的 Claude 訂閱，請像密碼一樣保管。
+   2. 建立名為 `agent-perform-claude-token` 的 Podman secret。執行：
+      ```sh
+      podman secret create agent-perform-claude-token -
+      ```
+      貼上 token 後按 Enter，再按 Ctrl-D。從鍵盤輸入可避免 token 出現在 shell history。
+   3. 移除 dashboard 容器，然後啟動新的 Claude Code session：
+      ```sh
+      podman rm -f agent-perform-dashboard
+      ```
+
+   plugin 會將 Podman secret 作為 `CLAUDE_CODE_OAUTH_TOKEN` 傳給容器，因此 `podman inspect` 不會顯示 token。
+
+   如果使用 Docker，請在啟動 Claude Code 的環境中設定 `AGENT_PERFORM_CLAUDE_TOKEN`，而不是直接設定 `CLAUDE_CODE_OAUTH_TOKEN`，因為在 Mac 上設定後也會改變 Claude Code 自己的登入。plugin 會將它以 `CLAUDE_CODE_OAUTH_TOKEN` 傳給容器。一般的 `docker run` 沒有 secrets，因此這台 Mac 上的 `docker inspect` 會顯示 token。接著執行 `docker rm -f agent-perform-dashboard`，再啟動新的 session。
+
+**介面為繁體中文。** Claude Mod 和 dashboard 的所有文字都是繁體中文。
+
+**僅支援 Apple Silicon 的 macOS。** `bin/ap` 僅支援 darwin/arm64。
+
+## 更新與回復版本
+
+請在 Claude Code 執行：
+
+```
+/plugin marketplace update phelix-plugins
+/plugin update agent-perform@phelix-plugins
+```
+
+更新後，請結束所有正在執行的 Claude Code 工作階段，再重新啟動。更新前啟動的工作階段仍使用舊版外掛；使用 `/clear` 或工作階段整理內容時，舊版可能會停止新版儀表板。工作階段啟動時，外掛會以已安裝版本的映像檔取代儀表板容器。確認更新正常後，可用 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
+
+若要更換 token，請移除並重新建立 `agent-perform-claude-token` 這個 Podman secret，再執行 `podman rm -f agent-perform-dashboard`，並啟動新的 session。
+
+若要回復儀表板而不降級外掛，請將完整映像檔參照寫入 `~/.config/agent-perform/image`，移除容器，再啟動新工作階段：
+
+```
+mkdir -p ~/.config/agent-perform
+echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/image
+podman rm -f agent-perform-dashboard
+```
+
+此版本僅為範例；實際標籤請見[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)。2.1.10 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。刪除設定檔即可改回使用外掛版本。
+
+## 更換 dashboard 的連接埠
+
+1. 選擇 1024 到 65535 之間的連接埠，預設值是 8787。
+2. 可將連接埠寫入 `~/.config/agent-perform/port`：
+   ```sh
+   mkdir -p ~/.config/agent-perform && echo 9100 > ~/.config/agent-perform/port
    ```
-   /agent-perform:setup
+   或在啟動 Claude Code 的環境中設定 `AGENT_PERFORM_PORT=9100`。環境變數的優先順序高於檔案。不是 1024 至 65535 的整數時，會忽略該值並改用下一個來源：環境變數、檔案，最後是 8787。
+3. 移除正在執行的容器：
+   ```sh
+   podman rm -f agent-perform-dashboard
    ```
-
-   setup 會檢查儀表板與 `bin/ap`，不下載任何模型。
-
-4. 從下一個 session 起，輸入框上方就有 Claude Mod；後台用瀏覽器打開 `http://localhost:8787`。
+   如果使用 Docker，請改執行 `docker rm -f agent-perform-dashboard`。
+4. 重新啟動 Claude Code session。SessionStart hook 會用新的連接埠啟動容器。請前往 `http://localhost:<port>` 開啟 dashboard。Claude Mod 中的連結也會使用相同的連接埠。
+5. 健康檢查網址也要使用新的連接埠：`curl -s -D - -o /dev/null http://localhost:<port>/health`。
 
 ## Claude Mod：輸入框上方的即時數字
 
@@ -101,7 +158,7 @@ Claude Mod 在輸入框上方顯示即時數字和 Claude Code 正在做的事�
 
 ## 資料從哪來、存在哪
 
-- 一切在本機執行。儀表板（`localhost:8787`）只監聽 `127.0.0.1`，plugin 不把對話送出機器。
+- Dashboard 在本機容器中執行，只監聽 `127.0.0.1`。它可以存取 `~/.claude`（可讀寫）、存在時的 `~/Gits`、唯讀的 `~/.gitconfig`，以及 `~/.claude` 內 symlink 指向的外部資料夾（唯讀）。
 - 對外連線只有一個，不帶對話內容：每天一次從 Anthropic 官方文件抓模型價格（失敗時每小時重試）。
 - 「優化」頁按下時會跑 `claude -p`，用的是你的訂閱額度。Stop hook 在設定改變後會跑一次 `claude -p "/context"`，記下 context 各分類的大小。
 - 儀表板讀 Claude Code 自己的 transcript：`~/.claude/projects/<工作目錄>/<session id>.jsonl`，以及 `subagents/` 底下的檔案。plugin 不另存完整對話。
@@ -111,19 +168,27 @@ Claude Mod 在輸入框上方顯示即時數字和 Claude Code 正在做的事�
 
 ## 常見問題
 
-**打不開 `http://localhost:8787`，或看不到 Claude Mod。** 輸入 `/agent-perform:setup`，它會檢查儀表板與 `bin/ap`。
+**`http://localhost:8787` 打不開，或 Claude Mod 沒出現。** 執行 `/agent-perform:setup`，它會檢查容器引擎、dashboard 和 `bin/ap`。如果 dashboard 沒有啟動，請執行 `podman machine start` 或開啟 Docker Desktop，再啟動新的 session。
 
-**只看得到約 30 天的資料。** 這是 `cleanupPeriodDays` 的預設值，見上一節。
+**我只能看到大約 30 天的資料。** 這是 `cleanupPeriodDays` 的預設值；請參考前一節。
 
-**主對話的 `sleep` 輪詢被擋下。** 這是設計：前景輪詢每次都是一次 API 呼叫、重讀整份 context。請改用 `run_in_background`。5 秒以內的 `sleep`、背景指令與 subagent 不受影響。
+**主要對話中的 `sleep` 輪詢被擋下。** 這是預期行為：每次前景輪詢都會呼叫 API，並重讀整份 context。請改用 `run_in_background`。5 秒或更短的 `sleep`、背景指令和 subagent 不受影響。
 
-**想檢查整個 Claude Code 環境。** `/agent-perform:doctor` 會唯讀檢查 settings、CLAUDE.md、rules、skills、hooks、subagents、permissions，列出可以改的項目。
+**我想檢查整套 Claude Code 設定。** `/agent-perform:doctor` 會唯讀檢查設定、CLAUDE.md、rules、skills、hooks、subagent 和 permissions，並列出可以調整的項目。
+
+**為什麼 dashboard 第一次啟動要等一段時間？** 因為它會下載約 800 MB 的映像檔。你可以先執行 `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.10`（使用 Docker 時改用 `docker pull`）。
+
+**如果沒有安裝 Podman 或 Docker 怎麼辦？** 請安裝並啟動其中一種，再啟動新的 Claude Code session。
+
+**為什麼 Optimize 頁面的 Run 按鈕不能用？** Run 按鈕需要 Claude token。請依照「安裝」中的選擇性步驟建立 token，並傳給 dashboard。沒有 token 時，其他功能仍可使用，但按鈕會顯示錯誤。
+
+**可以不用 8787 這個連接埠嗎？** 可以。請依照[更換 dashboard 的連接埠](#更換-dashboard-的連接埠)設定 1024 到 65535 之間的連接埠，然後重新啟動 dashboard。
 
 ## 需求
 
-- Apple Silicon Mac（darwin/arm64）。`bin/ap` 只編了這個平台，其他平台上 poll gate、Claude Mod 與 context 讀數都會停用。
-- 不需要 python3、venv 或 torch。
-- 埠號 8787（儀表板）。
+- Claude Code，以及已安裝並啟動的 Docker Desktop 或 Podman。如果兩者都有安裝，plugin 會使用 Podman。
+- Apple Silicon 的 Mac（darwin/arm64）；`bin/ap` 僅支援這個平台。
+- dashboard 使用的連接埠（預設為 8787，除非另有設定）必須可用。
 
 ## 進階
 

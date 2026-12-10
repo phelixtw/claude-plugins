@@ -2,6 +2,7 @@ package dash
 
 import (
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -51,7 +52,15 @@ type Meta struct {
 	Span       [2]int
 	At         *float64
 	PromptAt   []*float64
-	ok         bool
+	// CompactMarks are the compactions up to the turn's last call, oldest first.
+	CompactMarks []CompactMark
+	ok           bool
+}
+
+// CompactMark is one compaction: After is the number of prompts before it.
+type CompactMark struct {
+	After  int
+	Manual bool
 }
 
 // Real is the last API call of the turn: what it actually occupied.
@@ -285,9 +294,26 @@ func itemsFor(path string, at *float64, turn int, side bool) ([]*Item, []promptP
 	for n, i := range prompts {
 		turnOf[i] = n + 1
 	}
+	// The chart is the context of the turn's last call. A compaction after it
+	// (an auto compact on the next prompt, after the turn went idle) is not part
+	// of that context, though it sits before the next prompt.
+	last := prompts[k]
+	for i := end - 1; i > prompts[k]; i-- {
+		if typ(recs[i]) == "assistant" {
+			last = i
+			break
+		}
+	}
+	cut := end
+	for i := last; i < end; i++ {
+		if s, _ := ojson.Str(ojson.Field(recs[i], "subtype")); s == "compact_boundary" {
+			cut = i
+			break
+		}
+	}
 	start := 0
 	kept := map[string]bool{}
-	for i := end - 1; i >= 0; i-- {
+	for i := cut - 1; i >= 0; i-- {
 		if s, _ := ojson.Str(ojson.Field(recs[i], "subtype")); s == "compact_boundary" {
 			start = i + 1
 			ids, _ := ojson.GetOr(ojson.GetOr(ojson.GetOr(recs[i], "compactMetadata"), "preservedMessages"), "allUuids").([]any)
@@ -298,9 +324,13 @@ func itemsFor(path string, at *float64, turn int, side bool) ([]*Item, []promptP
 		}
 	}
 	compacts := 0
-	for _, r := range recs[:end] {
+	var marks []CompactMark
+	for i, r := range recs[:cut] {
 		if s, _ := ojson.Str(ojson.Field(r, "subtype")); s == "compact_boundary" {
 			compacts++
+			after := sort.SearchInts(prompts, i)
+			trig, _ := ojson.Str(ojson.GetOr(ojson.GetOr(r, "compactMetadata"), "trigger"))
+			marks = append(marks, CompactMark{after, trig == "manual"})
 		}
 	}
 	var real *Real
@@ -322,7 +352,7 @@ func itemsFor(path string, at *float64, turn int, side bool) ([]*Item, []promptP
 		}
 	}
 	var snap any
-	for i := end - 1; i >= 0; i-- {
+	for i := cut - 1; i >= 0; i-- {
 		if a := attachmentOf(recs[i]); a != nil && typ(a) == "prompt_snapshot" {
 			snap = a
 			break
@@ -347,7 +377,7 @@ func itemsFor(path string, at *float64, turn int, side bool) ([]*Item, []promptP
 	agentOf := map[string]any{}
 	cur := 0
 	h := home()
-	for i, r := range recs[:end] {
+	for i, r := range recs[:cut] {
 		if n, ok := turnOf[i]; ok {
 			cur = n
 		}
@@ -552,14 +582,15 @@ func itemsFor(path string, at *float64, turn int, side bool) ([]*Item, []promptP
 			add("other_user", otherKind(py.LStrip(textOf(c))), textOf(c), 0)
 		}
 	}
+	// A compaction inside the viewed turn leaves no later prompt in range: that turn is the first one still in context.
 	startTurn := k + 1
 	for _, i := range prompts {
 		if i >= start {
-			startTurn = turnOf[i]
+			startTurn = min(turnOf[i], k+1)
 			break
 		}
 	}
-	meta := &Meta{Real: real, StartTurn: startTurn, Compacts: compacts, Cwd: cwd, ToolIDs: toolIDs,
+	meta := &Meta{Real: real, StartTurn: startTurn, Compacts: compacts, CompactMarks: marks, Cwd: cwd, ToolIDs: toolIDs,
 		Start: start, End: end, PromptsPos: prompts, Span: [2]int{prompts[k], end}, At: when(recs[prompts[k]]), ok: true}
 	var picks []promptPick
 	for n, i := range prompts {

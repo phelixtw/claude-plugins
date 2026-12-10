@@ -28,6 +28,38 @@ func Epoch(t time.Time) float64 { return float64(t.UnixNano()) / 1e9 }
 
 func Home() string { return os.Getenv("HOME") }
 
+// DashPort is the dashboard's port on this machine: AGENT_PERFORM_PORT, else the number in
+// ~/.config/agent-perform/port, else 8787. The dashboard listens on 127.0.0.1 only and has no password,
+// so a port is the only thing to choose; anything outside 1024-65535 is ignored.
+func DashPort() int {
+	// Digits only after trimming the ends (no sign, no inner spaces), the rule podman.sh's dash_port follows too.
+	pick := func(s string) int {
+		s = strings.TrimSpace(s)
+		if s == "" || strings.Trim(s, "0123456789") != "" {
+			return 0
+		}
+		if n, err := strconv.Atoi(s); err == nil && n >= 1024 && n <= 65535 {
+			return n
+		}
+		return 0
+	}
+	if n := pick(os.Getenv("AGENT_PERFORM_PORT")); n != 0 {
+		return n
+	}
+	if b, err := os.ReadFile(filepath.Join(Home(), ".config", "agent-perform", "port")); err == nil {
+		if n := pick(string(b)); n != 0 {
+			return n
+		}
+	}
+	return 8787
+}
+
+// DashURL is the dashboard's base URL, http://127.0.0.1:<DashPort>.
+func DashURL() string { return "http://127.0.0.1:" + strconv.Itoa(DashPort()) }
+
+// Version is the plugin version bin/ap was built for; main sets it.
+var Version = "dev"
+
 // Join is Rust's Path::join for a relative part: no cleaning of the base.
 func Join(base string, parts ...string) string {
 	for _, p := range parts {

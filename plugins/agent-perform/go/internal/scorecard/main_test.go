@@ -70,9 +70,10 @@ func TestMainBadInput(t *testing.T) {
 	if _, code := capture(func() int { return Main("[1]", false) }); code != 1 {
 		t.Errorf("non-object: %d", code)
 	}
-	// no transcript: only the status line
+	// no transcript: only the status line, and where the dashboard is for the Mod's links
+	t.Setenv("AGENT_PERFORM_PORT", "9123")
 	out, _ := capture(func() int { return Main(`{"session_id": "e2escsid2"}`, true) })
-	if strings.Count(out, "\n") != 1 { // status only: no delegation, no row
+	if lines := strings.Split(strings.TrimSpace(out), "\n"); len(lines) != 2 || lines[1] != "dash:http://localhost:9123" { // no delegation, no row
 		t.Errorf("out %q", out)
 	}
 }

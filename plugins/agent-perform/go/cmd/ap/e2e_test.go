@@ -31,6 +31,7 @@ func e2eHome(t *testing.T) string {
 	os.MkdirAll(filepath.Join(home, ".claude", "agent-perform"), 0o755)
 	t.Setenv("HOME", home)
 	t.Setenv("CLAUDE_AP_CHILD", "")
+	t.Setenv("AP_ENGINE", "/usr/bin/true") // an engine is installed; bin/ap never runs it here
 	return home
 }
 

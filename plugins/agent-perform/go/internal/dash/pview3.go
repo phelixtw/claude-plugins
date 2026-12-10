@@ -248,85 +248,117 @@ func inTurnCalls(calls []*Call) []*Call {
 	return out
 }
 
-func addedByTurn(items []*Item) map[int]int64 {
-	out := map[int]int64{}
-	for _, it := range items {
-		if it.HasTurn && it.Turn != 0 {
-			out[it.Turn] += it.N
-		}
-	}
-	return out
-}
-
-// turnChart is the growing stack, one column per turn from the first one still
-// in context to the viewed turn.
-func turnChart(added map[int]int64, meta *Meta, turn int, sid, size string) string {
+// turnChart draws every turn from #1 to the viewed one by what the API reported:
+// a column is that turn's largest context (the session row's number), and each
+// layer is how much a turn grew it over the turn before. A compaction (dashed
+// line) starts the stack again from the size after it.
+func turnChart(meta *Meta, turn int, sid string, peaks map[int]int64) string {
 	const W, H, L, R, T, B = 900, 220, 56, 14, 22, 28
-	first := meta.StartTurn
-	nTurns := turn - first + 1
-	var total int64
-	for j := first; j <= turn; j++ {
-		total += added[j]
+	marks := map[int]CompactMark{} // keyed by the first turn after the compaction
+	for _, m := range meta.CompactMarks {
+		marks[m.After+1] = m
 	}
-	t1 := total
-	if t1 == 0 {
-		t1 = 1
+	type layer struct {
+		turn int
+		v    int64
 	}
+	cols := make([][]layer, turn+1)
+	var cur []layer
+	var prev, top int64
+	for k := 1; k <= turn; k++ {
+		if _, ok := marks[k]; ok {
+			cur, prev = nil, 0
+		}
+		v := peaks[k]
+		if v == 0 { // no usage reported (the call failed): nothing to draw, the stack carries on
+			continue
+		}
+		if d := v - prev; d >= 0 {
+			cur = append(append([]layer{}, cur...), layer{k, d})
+		} else { // context shrank without a compaction: take it off the newest layers
+			cur = append([]layer{}, cur...)
+			for cut := -d; cut > 0 && len(cur) > 0; {
+				l := &cur[len(cur)-1]
+				n := min(cut, l.v)
+				l.v -= n
+				cut -= n
+				if l.v == 0 {
+					cur = cur[:len(cur)-1]
+				}
+			}
+		}
+		cols[k], prev, top = cur, v, max(top, v)
+	}
+	t1 := max(top, 1)
 	step := 4 * int64(math.Pow(10, float64(max(len(strconv.FormatInt(t1, 10))-2, 0))))
 	ymax := ceilDiv(t1, step) * step
-	slot := float64(W-L-R) / float64(nTurns)
+	slot := float64(W-L-R) / float64(turn)
 	y := func(v float64) float64 { return T + float64(H-T-B)*(1-v/float64(ymax)) }
-	out := []string{fmt.Sprintf(`<svg class="pp-svg" viewBox="0 0 %d %d" role="img" aria-label="各回合留在 context 的內容">`, W, H)}
+	out := []string{fmt.Sprintf(`<svg class="pp-svg" viewBox="0 0 %d %d" role="img" aria-label="各回合的 context">`, W, H)}
 	for k := 0; k < 5; k++ {
 		v := float64(ymax) * float64(k) / 4
 		out = append(out, fmt.Sprintf(`<line class="g" x1="%d" x2="%d" y1="%s" y2="%s"/>`, L, W-R, py.F(y(v), 1), py.F(y(v), 1))+
 			fmt.Sprintf(`<text x="%d" y="%s" text-anchor="end">%sk</text>`, L-6, py.F(y(v)+4, 1), py.CommaF(v/1000, 0)))
 	}
-	var cum int64
-	for k := first; k <= turn; k++ {
-		x0 := L + float64(k-first)*slot
-		cum += added[k]
+	for k := 1; k <= turn; k++ {
+		x0 := L + float64(k-1)*slot
 		at := "None"
-		if k-1 >= 0 && k-1 < len(meta.PromptAt) && meta.PromptAt[k-1] != nil {
+		if k-1 < len(meta.PromptAt) && meta.PromptAt[k-1] != nil {
 			at = py.FloatRepr(*meta.PromptAt[k-1])
+		}
+		title := "#" + strconv.Itoa(k) + " 沒有回報用量（呼叫失敗）"
+		if peaks[k] > 0 {
+			title = "#" + strconv.Itoa(k) + " context 最大 " + py.Comma(peaks[k]) + " token"
 		}
 		out = append(out, `<a href="/pipeline?session=`+Esc(sid)+`&amp;at=`+at+`">`+
 			fmt.Sprintf(`<rect x="%s" y="%d" width="%s" height="%d" fill="transparent">`, py.F(x0, 1), T, py.F(slot, 1), H-T-B)+
-			`<title>到 #`+strconv.Itoa(k)+` 累積 `+py.Comma(cum)+` token</title></rect>`)
+			`<title>`+title+`</title></rect>`)
 		var base int64
-		for j := first; j <= k; j++ {
-			v := added[j]
-			base += v
-			if v != 0 {
-				fill := ""
-				cls := "bl"
-				if j == turn {
-					cls = "bw"
-				} else {
-					fill = ` style="fill:` + layerColors[j%len(layerColors)] + `"`
-				}
-				out = append(out, `<rect class="`+cls+`"`+fill+` x="`+py.F(x0+slot*.1, 1)+`" y="`+py.F(y(float64(base)), 1)+`" `+
-					`width="`+py.F(slot*.8, 1)+`" height="`+py.F(y(float64(base-v))-y(float64(base)), 1)+`">`+
-					`<title>#`+strconv.Itoa(j)+` 加進 `+py.Comma(v)+` token</title></rect>`)
+		for i, l := range cols[k] {
+			if l.v == 0 {
+				continue
 			}
+			base += l.v
+			fill, cls := ` style="fill:`+layerColors[l.turn%len(layerColors)]+`"`, "bl"
+			if l.turn == turn {
+				fill, cls = "", "bw"
+			}
+			what := "比上一個回合多 "
+			if i == 0 {
+				what = "開始時已有 "
+				if _, ok := marks[l.turn]; ok {
+					what = "壓縮後已有 "
+				}
+			}
+			out = append(out, `<rect class="`+cls+`"`+fill+` x="`+py.F(x0+slot*.1, 1)+`" y="`+py.F(y(float64(base)), 1)+`" `+
+				`width="`+py.F(slot*.8, 1)+`" height="`+py.F(y(float64(base-l.v))-y(float64(base)), 1)+`">`+
+				`<title>#`+strconv.Itoa(l.turn)+` `+what+py.Comma(l.v)+` token</title></rect>`)
 		}
 		out = append(out, `</a>`)
 	}
-	out = append(out, fmt.Sprintf(`<text x="%d" y="%s" text-anchor="end">共 %s token</text>`, W-R, py.F(y(float64(total))-6, 1), py.Comma(total)))
-	every := int(ceilDiv(int64(nTurns), 10))
-	for k := first; k <= turn; k++ {
+	for _, m := range meta.CompactMarks {
+		x := py.F(L+float64(m.After)*slot, 1)
+		word := "自動壓縮"
+		if m.Manual {
+			word = "手動壓縮"
+		}
+		out = append(out, `<line class="m" x1="`+x+`" x2="`+x+`" y1="`+strconv.Itoa(T-12)+`" y2="`+strconv.Itoa(H-B)+`"><title>`+word+`</title></line>`+
+			`<text x="`+x+`" y="`+strconv.Itoa(T-14)+`" text-anchor="middle">`+word+`</text>`)
+	}
+	if v := peaks[turn]; v > 0 {
+		out = append(out, fmt.Sprintf(`<text x="%d" y="%s" text-anchor="end">%s token</text>`, W-R, py.F(y(float64(v))-6, 1), py.Comma(v)))
+	}
+	every := int(ceilDiv(int64(turn), 10))
+	for k := 1; k <= turn; k++ {
 		// the current turn is always labelled; drop a periodic label that would crowd it
-		if k == turn || ((k-first)%every == 0 && turn-k > every/2) {
-			out = append(out, fmt.Sprintf(`<text x="%s" y="%d" text-anchor="middle">#%d</text>`, py.F(L+(float64(k-first)+.5)*slot, 1), H-8, k))
+		if k == turn || ((k-1)%every == 0 && turn-k > every/2) {
+			out = append(out, fmt.Sprintf(`<text x="%s" y="%d" text-anchor="middle">#%d</text>`, py.F(L+(float64(k-1)+.5)*slot, 1), H-8, k))
 		}
 	}
-	note := ""
-	if meta.Compacts != 0 {
-		note = `<p class="lede dim">這個對話已壓縮，從第 ` + strconv.Itoa(first) + ` 個回合起算。</p>`
-	}
-	return `<h2 class="nh" title="每一欄＝到那個回合為止 context 裡的內容，一層是一個回合加進來、到現在還留在裡面的部分（token 為估）。` +
-		`點一欄開那個回合的頁面。紫色是目前這個回合">各回合留在 context 的內容（共 ` + size + `）</h2>` +
-		`<div class="card nchart">` + note + strings.Join(out, "") + `</svg></div>`
+	return `<h2 class="nh" title="每一欄是那個回合最大一次 API 呼叫的 context（API 回報，和對話頁那一列同一個數字）；` +
+		`一層是那個回合比上一個回合多長的部分。虛線是壓縮，之後從壓縮後的大小重新疊起。點一欄開那個回合的頁面。紫色是目前這個回合">` +
+		`各回合的 context（API 回報，這個回合 ` + toks(pi(peaks[turn])) + `）</h2>` +
+		`<div class="card nchart">` + strings.Join(out, "") + `</svg></div>`
 }
 
 func ceilDiv(a, b int64) int64 {
