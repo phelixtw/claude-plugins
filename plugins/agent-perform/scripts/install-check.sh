@@ -82,8 +82,11 @@ run_hook() {
   else fail "$label (rc=$rc want $want, ${ms}ms, timeout ${to}s) stderr: $(head -c 200 "$T/err")"; fi
 }
 
-run_hook "SessionStart nudge" SessionStart "session-start nudge" "{$base,\"hook_event_name\":\"SessionStart\"}" 0
+# The nudge depends on whether a container engine is installed, so both cases are run, whatever this machine has.
+run_hook "SessionStart nudge (engine installed)" SessionStart "session-start nudge" "{$base,\"hook_event_name\":\"SessionStart\"}" 0 "AP_ENGINE=/usr/bin/true"
 ok "nudge is JSON and names /$name:setup" jq -e --arg s "/$name:setup" '.systemMessage|contains($s)' "$T/out"
+run_hook "SessionStart nudge (no engine)" SessionStart "session-start nudge" "{$base,\"hook_event_name\":\"SessionStart\"}" 0 "AP_ENGINE="
+ok "without Podman or Docker the nudge says what to install" jq -e '.systemMessage|(contains("Podman") and contains("Docker Desktop"))' "$T/out"
 # this one would kill/replace the real dashboard: resolve-only
 c="$(cmd_of SessionStart "session-start dashboard")"; c="${c//\$\{CLAUDE_PLUGIN_ROOT\}/$inst}"
 ok "SessionStart 'session-start dashboard' binary runs" bash -c "${c%% *} --version"
