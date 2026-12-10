@@ -64,7 +64,7 @@ func dashImage(version string) (ref, want string) {
 // dashRunArgs are the arguments of `<engine> run` for the dashboard image ref. Every mounted folder
 // keeps its host path, so the paths the dashboard shows and opens are the host's.
 func dashRunArgs(home, ref, tz string) []string {
-	args := []string{"run", "-d", "--name", dashContainer, "--restart", "unless-stopped",
+	args := []string{"run", "-d", "--name", dashContainer, "--restart", "always", // Podman restarts only "always" after a machine reboot
 		"-p", "127.0.0.1:8787:8787", "-e", "HOME=" + home, "-e", "TZ=" + tz,
 		"-v", filepath.Join(home, ".claude") + ":" + filepath.Join(home, ".claude")}
 	if st, err := os.Stat(filepath.Join(home, "Gits")); err == nil && st.IsDir() { // the optimize page's fixes edit clones there
@@ -111,7 +111,7 @@ func linkedDirs(home string) []string {
 		}
 		dir := filepath.Dir(target)
 		inside := func(base string) bool { return dir == base || strings.HasPrefix(dir, base+string(filepath.Separator)) }
-		if inside(root) || inside(filepath.Join(home, "Gits")) || !inside(home) || seen[dir] {
+		if dir == home || inside(root) || inside(filepath.Join(home, "Gits")) || !inside(home) || seen[dir] { // never all of $HOME
 			return nil
 		}
 		seen[dir] = true
@@ -135,8 +135,9 @@ func localTZ() string {
 	return "UTC"
 }
 
-// startDashContainer replaces the dashboard container by this version's, in the background: the
-// first run pulls the image.
+// startDashContainer brings up the dashboard container of the wanted image, in the background (the
+// first run pulls the image). A container already made from that image is only started, since a
+// slow /health is no reason to replace it; any other is replaced.
 func startDashContainer(engine string) {
 	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 	run := []string{q(engine)}
@@ -144,6 +145,9 @@ func startDashContainer(engine string) {
 	for _, a := range dashRunArgs(common.Home(), ref, localTZ()) {
 		run = append(run, q(a))
 	}
-	script := q(engine) + " rm -f " + dashContainer + " >/dev/null 2>&1; " + strings.Join(run, " ")
+	e := q(engine)
+	script := `if [ "$(` + e + ` inspect --format '{{.Config.Image}}' ` + dashContainer + ` 2>/dev/null)" = ` + q(ref) + ` ]; then ` +
+		e + " start " + dashContainer + " >/dev/null; else " +
+		e + " rm -f " + dashContainer + " >/dev/null 2>&1; " + strings.Join(run, " ") + "; fi"
 	detach("", claudeFile("agent-perform-dashboard.log"), "/bin/sh", "-c", script)
 }

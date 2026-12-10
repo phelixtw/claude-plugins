@@ -135,13 +135,26 @@ func ContainerOnlyFile() string {
 	return filepath.Join(common.Home(), ".config", "podman-plugins", "container-only")
 }
 
+// killListener stops a dashboard holding the port, never a container engine's port forwarder
+// (Podman's gvproxy, Docker Desktop's backend or vpnkit): stopping one takes the engine down.
 func killListener(port int) {
 	out, _ := exec.Command("lsof", "-ti", "tcp:"+strconv.Itoa(port), "-sTCP:LISTEN").Output()
 	for _, f := range strings.Fields(string(out)) {
-		if pid, err := strconv.Atoi(f); err == nil {
-			syscall.Kill(pid, syscall.SIGTERM)
+		pid, err := strconv.Atoi(f)
+		if err != nil {
+			continue
 		}
+		comm, _ := exec.Command("ps", "-o", "comm=", "-p", f).Output()
+		if isEngineProcess(strings.TrimSpace(string(comm))) {
+			continue
+		}
+		syscall.Kill(pid, syscall.SIGTERM)
 	}
+}
+
+func isEngineProcess(comm string) bool {
+	base := filepath.Base(comm)
+	return base == "gvproxy" || base == "vpnkit" || strings.HasPrefix(base, "com.docker") || strings.Contains(comm, "Docker.app/")
 }
 
 // ── SessionEnd ────────────────────────────────────────────────────────────

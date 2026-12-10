@@ -141,9 +141,25 @@ jobs:
           - { app: archify-review, image: archify-review, arch: arm64, runner: ubuntu-24.04-arm }
           - { app: archify-review, image: archify-review, arch: amd64, runner: ubuntu-24.04 }
     env:
-      TRIVY_IMAGE: docker.io/aquasec/trivy:0.69.1
+      TRIVY_IMAGE: docker.io/aquasec/trivy:0.69.1@sha256:1c78ed1ef824ab8bb05b04359d186e4c1229d0b3e67005faacb54a7d71974f73
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # A published version tag is never overwritten (a machine that has it would never pull again), so
+      # an image change must come with a new plugin version.
+      - name: An image change comes with a new plugin version
+        if: github.event_name == 'pull_request'
+        run: |
+          base="origin/${GITHUB_BASE_REF}"
+          dir="plugins/${{ matrix.app }}"
+          if git diff --quiet "$base"...HEAD -- "$dir" ':!'"$dir"'/README*.md' ':!'"$dir"'/readme-assets' ':!'"$dir"'/docs'; then
+            echo "no change under $dir"; exit 0
+          fi
+          old="$(git show "$base:$dir/.claude-plugin/plugin.json" 2>/dev/null | jq -r .version || true)"
+          new="$(jq -r .version "$dir/.claude-plugin/plugin.json")"
+          [ "$old" != "$new" ] || { echo "::error::$dir changed but its version is still $new; bump plugin.json and marketplace.json"; exit 1; }
       - name: Build
         run: |
           version="$(jq -r .version "plugins/${{ matrix.app }}/.claude-plugin/plugin.json")"
@@ -154,6 +170,14 @@ jobs:
             --label "org.opencontainers.image.version=${version}" \
             -t "$ref" "plugins/${{ matrix.app }}"
           echo "REF=$ref" >> "$GITHUB_ENV"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: The image runs
+        run: |
+          if [ "${{ matrix.app }}" = archify-review ]; then
+            docker run --rm "$REF" doctor | tee /dev/stderr | grep -q "Archify is ready."
+          else
+            docker run --rm --entrypoint /opt/agent-perform/bin/ap "$REF" --version | tee /dev/stderr | grep -qwF "ap $VERSION"
+          fi
       - name: Security-Scan (fixable HIGH or CRITICAL vulnerabilities, Trivy)
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --quiet \
@@ -162,6 +186,10 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          if docker manifest inspect "$REF" >/dev/null 2>&1; then
+            echo "::notice::$REF is already published; version tags are never overwritten"
+            exit 0
+          fi
           docker push "$REF"
 
   publish:
@@ -184,6 +212,10 @@ jobs:
             version="$(jq -r .version "plugins/$app/.claude-plugin/plugin.json")"
             base="ghcr.io/${GITHUB_REPOSITORY_OWNER}/$image"
             for arch in "$@"; do refs+=("$base:$version-$arch"); done
+            if docker manifest inspect "$base:$version" >/dev/null 2>&1; then
+              echo "::notice::$base:$version is already published"
+              return 0
+            fi
             docker buildx imagetools create -t "$base:$version" -t "$base:latest" "${refs[@]}"
             docker buildx imagetools inspect "$base:$version"
           }

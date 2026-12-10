@@ -247,3 +247,28 @@ func TestPinnedImageRollsBack(t *testing.T) {
 		t.Errorf("a stopped dashboard does not come back as the pinned image:\n%s", got)
 	}
 }
+
+func TestEngineForwardersAreNeverKilled(t *testing.T) {
+	for comm, want := range map[string]bool{
+		"/opt/homebrew/Cellar/podman/6.2.1/libexec/podman/gvproxy":   true,
+		"/opt/podman/bin/gvproxy":                                    true,
+		"com.docker.backend":                                         true,
+		"/Applications/Docker.app/Contents/MacOS/com.docker.backend": true,
+		"vpnkit": true,
+		"/Users/x/.claude/plugins/cache/m/agent-perform/2.0.3/bin/ap": false,
+	} {
+		if isEngineProcess(comm) != want {
+			t.Errorf("isEngineProcess(%q) = %v, want %v", comm, !want, want)
+		}
+	}
+}
+
+func TestLinkedDirsNeverMountHome(t *testing.T) {
+	home := t.TempDir()
+	os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
+	os.WriteFile(filepath.Join(home, "CLAUDE.md"), nil, 0o644)
+	os.Symlink(filepath.Join(home, "CLAUDE.md"), filepath.Join(home, ".claude", "CLAUDE.md"))
+	if d := linkedDirs(home); len(d) != 0 {
+		t.Errorf("a link to a file directly in $HOME must not mount all of $HOME: %v", d)
+	}
+}

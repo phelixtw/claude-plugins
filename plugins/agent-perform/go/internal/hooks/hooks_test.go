@@ -33,6 +33,7 @@ func tempHome(t *testing.T) string {
 	home := t.TempDir()
 	os.MkdirAll(filepath.Join(home, ".claude"), 0o755)
 	t.Setenv("HOME", home)
+	t.Setenv("AP_ENGINE", "/usr/bin/true") // an engine is installed unless a test says otherwise
 	return home
 }
 

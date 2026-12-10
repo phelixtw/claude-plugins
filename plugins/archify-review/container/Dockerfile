@@ -31,5 +31,6 @@ RUN ln -s /usr/local/bin/review-kit "/opt/archify-review/bin/review-kit-linux-$(
 # The launchers use this image only when its archify-review.version label matches the plugin's version;
 # the build sets it with --label, since a LABEL from an ARG is served stale from the layer cache.
 # Chromium runs as root in the container, which its sandbox refuses; the container is the sandbox.
-ENV ARCHIFY_CHROME=/usr/bin/chromium ARCHIFY_CHROME_NO_SANDBOX=1
+# Inside the image the launchers run the tools directly: there is no engine to start a container with.
+ENV ARCHIFY_CHROME=/usr/bin/chromium ARCHIFY_CHROME_NO_SANDBOX=1 ARCHIFY_NO_CONTAINER=1
 ENTRYPOINT ["/usr/local/bin/archify-entry"]
