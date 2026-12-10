@@ -279,7 +279,7 @@ func TestBrokenContainerOfTheRightImageIsReplaced(t *testing.T) {
 	calls := filepath.Join(dir, "calls")
 	eng := filepath.Join(dir, "podman")
 	ref := DashImage + ":" + common.Version
-	os.WriteFile(eng, []byte("#!/bin/sh\necho \"$*\" >> "+calls+"\ncase \"$1 $2\" in\n\"container inspect\") echo '"+ref+"' ;;\n\"start \"*|start*) exit 125 ;;\nesac\n"), 0o755)
+	os.WriteFile(eng, []byte("#!/bin/sh\necho \"$*\" >> "+calls+"\ncase \"$1 $2\" in\n\"container inspect\") echo '"+ref+" 8787' ;;\n\"start \"*|start*) exit 125 ;;\nesac\n"), 0o755)
 	old := Engine
 	Engine = func() string { return eng }
 	t.Cleanup(func() { Engine = old })
@@ -316,5 +316,33 @@ func TestTokenReachesTheContainerOnlyAsAnEnvironmentVariable(t *testing.T) {
 	t.Setenv(TokenEnv, "")
 	if _, _, ok := tokenArgs("/usr/local/bin/docker"); ok {
 		t.Error("without a secret or the variable there is no token to pass")
+	}
+}
+
+func TestContainerOnAnotherPortIsReplaced(t *testing.T) {
+	tempHome(t)
+	t.Setenv("AGENT_PERFORM_PORT", "9100")
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls")
+	eng := filepath.Join(dir, "podman")
+	ref := DashImage + ":" + common.Version
+	// The running container is the right image, but was made for 8787.
+	os.WriteFile(eng, []byte("#!/bin/sh\necho \"$*\" >> "+calls+"\ncase \"$1 $2\" in\n\"container inspect\") echo '"+ref+" 8787' ;;\nesac\n"), 0o755)
+	old := Engine
+	Engine = func() string { return eng }
+	t.Cleanup(func() { Engine = old })
+	oldURL := DashURL
+	DashURL = "http://127.0.0.1:1"
+	t.Cleanup(func() { DashURL = oldURL })
+	EnsureDashboard()
+	var got string
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if b, err := os.ReadFile(calls); err == nil && strings.Contains(string(b), "run -d") {
+			got = string(b)
+			break
+		}
+	}
+	if strings.Contains(got, "start agent-perform-dashboard") || !strings.Contains(got, "-p 127.0.0.1:9100:9100") || !strings.Contains(got, "agent-perform.port=9100") {
+		t.Errorf("a container made for another port must be replaced on the new one:\n%s", got)
 	}
 }

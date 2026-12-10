@@ -88,7 +88,7 @@ func tokenArgs(engine string) (args []string, env string, ok bool) {
 func dashRunArgs(home, ref, tz string, port int, extra ...string) []string {
 	p := strconv.Itoa(port) // the same number inside: the dashboard checks the Host header against it
 	// Docker brings "always" containers back when its engine starts; under Podman the next session's hook does.
-	args := []string{"run", "-d", "--name", dashContainer, "--restart", "always",
+	args := []string{"run", "-d", "--name", dashContainer, "--restart", "always", "--label", "agent-perform.port=" + p,
 		"-p", "127.0.0.1:" + p + ":" + p, "-e", "HOME=" + home, "-e", "TZ=" + tz,
 		"-v", filepath.Join(home, ".claude") + ":" + filepath.Join(home, ".claude")}
 	if st, err := os.Stat(filepath.Join(home, "Gits")); err == nil && st.IsDir() { // the optimize page's fixes edit clones there
@@ -173,8 +173,10 @@ func startDashContainer(engine string) {
 	}
 	e := q(engine)
 	replace := e + " rm -f " + dashContainer + " >/dev/null 2>&1; " + strings.Join(run, " ")
-	// A container that will not start (left broken by an engine crash) is replaced too.
-	script := `if [ "$(` + e + ` container inspect --format '{{.Config.Image}}' ` + dashContainer + ` 2>/dev/null)" = ` + q(ref) + ` ] && ` +
+	// Kept only when made from the wanted image for the configured port (its label); one that will
+	// not start (left broken by an engine crash) is replaced too.
+	want := ref + " " + strconv.Itoa(common.DashPort())
+	script := `if [ "$(` + e + ` container inspect --format '{{.Config.Image}} {{index .Config.Labels "agent-perform.port"}}' ` + dashContainer + ` 2>/dev/null)" = ` + q(want) + ` ] && ` +
 		e + " start " + dashContainer + " >/dev/null; then :; else " + replace + "; fi"
 	detach("", claudeFile("agent-perform-dashboard.log"), "/bin/sh", "-c", script)
 }
