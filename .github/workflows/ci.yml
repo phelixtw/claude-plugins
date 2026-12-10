@@ -4,7 +4,7 @@
 # itself is Apple Silicon only), scan it with Trivy, and on main push it to ghcr.io; Publish then joins the
 # platforms under the plugin version. There is no Deploy job: users install straight from main, and the
 # plugin starts the image of its own version. This public repo never uses a self-hosted runner.
-# The ruleset on main requires all three jobs to pass before a pull request can merge.
+# The ruleset on main requires Test, Build, Security-Scan and the three Image jobs to pass before a pull request can merge.
 name: CI
 
 on:

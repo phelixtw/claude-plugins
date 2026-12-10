@@ -64,7 +64,8 @@ func dashImage(version string) (ref, want string) {
 // dashRunArgs are the arguments of `<engine> run` for the dashboard image ref. Every mounted folder
 // keeps its host path, so the paths the dashboard shows and opens are the host's.
 func dashRunArgs(home, ref, tz string) []string {
-	args := []string{"run", "-d", "--name", dashContainer, "--restart", "always", // Podman restarts only "always" after a machine reboot
+	// Docker brings "always" containers back when its engine starts; under Podman the next session's hook does.
+	args := []string{"run", "-d", "--name", dashContainer, "--restart", "always",
 		"-p", "127.0.0.1:8787:8787", "-e", "HOME=" + home, "-e", "TZ=" + tz,
 		"-v", filepath.Join(home, ".claude") + ":" + filepath.Join(home, ".claude")}
 	if st, err := os.Stat(filepath.Join(home, "Gits")); err == nil && st.IsDir() { // the optimize page's fixes edit clones there
@@ -146,8 +147,9 @@ func startDashContainer(engine string) {
 		run = append(run, q(a))
 	}
 	e := q(engine)
-	script := `if [ "$(` + e + ` inspect --format '{{.Config.Image}}' ` + dashContainer + ` 2>/dev/null)" = ` + q(ref) + ` ]; then ` +
-		e + " start " + dashContainer + " >/dev/null; else " +
-		e + " rm -f " + dashContainer + " >/dev/null 2>&1; " + strings.Join(run, " ") + "; fi"
+	replace := e + " rm -f " + dashContainer + " >/dev/null 2>&1; " + strings.Join(run, " ")
+	// A container that will not start (left broken by an engine crash) is replaced too.
+	script := `if [ "$(` + e + ` container inspect --format '{{.Config.Image}}' ` + dashContainer + ` 2>/dev/null)" = ` + q(ref) + ` ] && ` +
+		e + " start " + dashContainer + " >/dev/null; then :; else " + replace + "; fi"
 	detach("", claudeFile("agent-perform-dashboard.log"), "/bin/sh", "-c", script)
 }

@@ -52,8 +52,15 @@ container_run() {
   [ -n "${ARCHIFY_REVIEW_HOME:-}" ] && set -- -e ARCHIFY_REVIEW_HOME="$ARCHIFY_REVIEW_HOME" "$@"
   case "$cwd/" in "$HOME/"*) ;; *) set -- -v "$cwd:$cwd" "$@" ;; esac
   [ -n "${TMPDIR:-}" ] && [ -d "$TMPDIR" ] && set -- -v "${TMPDIR%/}:${TMPDIR%/}" -e TMPDIR="$TMPDIR" "$@"
-  # Linux engines write as the container's user: run as the caller so reports stay theirs. (On macOS
-  # the VM's file sharing already maps every write to the Mac user.)
-  [ "$(uname -s)" = Linux ] && set -- --user "$(id -u):$(id -g)" "$@"
+  # On Linux the files a container writes into $HOME must stay the caller's. Rootless Podman maps the
+  # caller with keep-id; rootful Docker needs --user; rootless Docker already maps root to the caller.
+  # (On macOS the VM's file sharing maps every write to the Mac user.)
+  if [ "$(uname -s)" = Linux ]; then
+    case "$engine" in
+      *podman) set -- --userns=keep-id "$@" ;;
+      *) "$engine" info --format '{{.SecurityOptions}}' 2>/dev/null | grep -q rootless ||
+        set -- --user "$(id -u):$(id -g)" "$@" ;;
+    esac
+  fi
   exec "$engine" run --rm -i -v "$HOME:$HOME" -w "$cwd" -e HOME="$HOME" -e TZ="$tz" "$@"
 }

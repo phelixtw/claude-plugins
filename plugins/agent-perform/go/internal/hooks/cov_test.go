@@ -176,7 +176,7 @@ func TestEnsureDashboardReplacesOtherVersionContainer(t *testing.T) {
 	EnsureDashboard()
 	var got string
 	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
-		if b, err := os.ReadFile(calls); err == nil && strings.Count(string(b), "\n") >= 2 {
+		if b, err := os.ReadFile(calls); err == nil && strings.Contains(string(b), "run -d") {
 			got = string(b)
 			break
 		}
@@ -270,5 +270,31 @@ func TestLinkedDirsNeverMountHome(t *testing.T) {
 	os.Symlink(filepath.Join(home, "CLAUDE.md"), filepath.Join(home, ".claude", "CLAUDE.md"))
 	if d := linkedDirs(home); len(d) != 0 {
 		t.Errorf("a link to a file directly in $HOME must not mount all of $HOME: %v", d)
+	}
+}
+
+func TestBrokenContainerOfTheRightImageIsReplaced(t *testing.T) {
+	tempHome(t)
+	dir := t.TempDir()
+	calls := filepath.Join(dir, "calls")
+	eng := filepath.Join(dir, "podman")
+	ref := DashImage + ":" + common.Version
+	os.WriteFile(eng, []byte("#!/bin/sh\necho \"$*\" >> "+calls+"\ncase \"$1 $2\" in\n\"container inspect\") echo '"+ref+"' ;;\n\"start \"*|start*) exit 125 ;;\nesac\n"), 0o755)
+	old := Engine
+	Engine = func() string { return eng }
+	t.Cleanup(func() { Engine = old })
+	oldURL := DashURL
+	DashURL = "http://127.0.0.1:1"
+	t.Cleanup(func() { DashURL = oldURL })
+	EnsureDashboard()
+	var got string
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if b, err := os.ReadFile(calls); err == nil && strings.Contains(string(b), "run -d") {
+			got = string(b)
+			break
+		}
+	}
+	if !strings.Contains(got, "start agent-perform-dashboard") || !strings.Contains(got, "rm -f agent-perform-dashboard") || !strings.Contains(got, "run -d") {
+		t.Errorf("a container of the right image that will not start is not replaced:\n%s", got)
 	}
 }
