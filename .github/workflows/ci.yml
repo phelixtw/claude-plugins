@@ -1,6 +1,9 @@
 # One pipeline for every plugin in this marketplace: Test, Build, Security-Scan.
 # There is no Deploy job: users install straight from main, so merging is the release.
 # The ruleset on main requires all three jobs to pass before a pull request can merge.
+# Shared steps come from a synced copy of phelixtw/ci-templates (this repo is public and cannot call that private
+# repo): .github/workflows/ci-templates-*.yml and .github/actions/ci-templates/. Never edit the copy here; ci-templates'
+# CI turns red while it differs from the latest release.
 name: CI
 
 on:
@@ -19,8 +22,6 @@ concurrency:
 env:
   # Pinned so main does not turn red on its own; bump it on purpose.
   CLAUDE_CODE_VERSION: 2.1.337
-  CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
-  DISABLE_TELEMETRY: "1"
 
 jobs:
   test:
@@ -39,8 +40,9 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Install Claude Code CLI
-        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && claude --version
+      - uses: ./.github/actions/ci-templates/setup-claude-code
+        with:
+          version: ${{ env.CLAUDE_CODE_VERSION }}
       - name: Chrome for browser tests
         run: test -x "$ARCHIFY_CHROME" || { echo "::error::Chrome not found at $ARCHIFY_CHROME; browser tests would be skipped"; exit 1; }
       - name: Run every plugin's tests
@@ -60,62 +62,20 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - name: Install Claude Code CLI
-        run: npm install -g "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" && claude --version
+      - uses: ./.github/actions/ci-templates/setup-claude-code
+        with:
+          version: ${{ env.CLAUDE_CODE_VERSION }}
       - name: Validate, rebuild and install every plugin
         run: .github/scripts/ci-build.sh
 
   security-scan:
     name: Security-Scan
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    env:
-      GITLEAKS_VERSION: 8.30.1
-      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
-      OSV_SCANNER_VERSION: 2.7.1
-      OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
-      GOVULNCHECK_VERSION: v1.10.0
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: plugins/agent-perform/go/go.mod
-          cache-dependency-path: "**/go.sum"
-      - name: Secrets in git history (gitleaks)
-        run: |
-          curl -sSfL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          echo "${GITLEAKS_SHA256}  gitleaks.tgz" | sha256sum -c -
-          tar xzf gitleaks.tgz -C "$RUNNER_TEMP" gitleaks
-          "$RUNNER_TEMP/gitleaks" git --redact --exit-code 1 .
-      - name: Known vulnerabilities in dependencies (osv-scanner)
-        run: |
-          curl -sSfL -o "$RUNNER_TEMP/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
-          echo "${OSV_SCANNER_SHA256}  $RUNNER_TEMP/osv-scanner" | sha256sum -c -
-          chmod +x "$RUNNER_TEMP/osv-scanner"
-          "$RUNNER_TEMP/osv-scanner" scan source -r .
-      # Two views: every prebuilt Go binary a plugin ships (what users actually run, any
-      # platform), and the source of every Go module that builds on this Linux runner.
-      # agent-perform's source needs macOS cgo, so its shipped bin/ap stands in for it.
-      - name: Vulnerable Go code paths (govulncheck)
-        run: |
-          go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
-          failed=0
-          for bin in $(find plugins -path '*/bin/*' -type f -not -path '*/node_modules/*' | sort); do
-            go version -m "$bin" >/dev/null 2>&1 || continue
-            echo "::group::govulncheck binary $bin"
-            govulncheck -mode=binary "$bin" || failed=1
-            echo "::endgroup::"
-          done
-          for mod in $(find plugins -name go.mod -not -path '*/node_modules/*' | sort); do
-            d="$(dirname "$mod")"
-            if ! (cd "$d" && go build -o "$(mktemp -d)/" ./... >/dev/null 2>&1); then
-              echo "source of $d does not build on Linux; covered by its shipped binary above"
-              continue
-            fi
-            echo "::group::govulncheck source $d"
-            (cd "$d" && govulncheck ./...) || failed=1
-            echo "::endgroup::"
-          done
-          exit "$failed"
+    uses: ./.github/workflows/ci-templates-security-scan.yml
+    with:
+      runs-on: '"ubuntu-24.04"'
+      go-version-file: plugins/agent-perform/go/go.mod
+      govulncheck: true
+      # Every prebuilt Go binary a plugin ships (what users run, any platform), and the source of every Go module that
+      # builds on Linux; agent-perform's source needs macOS cgo, so its shipped bin/ap stands in for it.
+      govulncheck-binaries: plugins
+      govulncheck-dirs: auto

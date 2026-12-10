@@ -1,0 +1,71 @@
+# Synced copy of phelixtw/ci-templates/actions/setup-scanners/action.yml. Do not edit it here: change ci-templates, release it, then run
+# its scripts/sync-claude-plugins.sh. ci-templates' CI turns red while this copy differs from its latest release.
+# The one place that pins the security tools every pipeline uses, each download checked against its sha256.
+# Bump a version here (with its checksum from the tool's release page), release ci-templates, and every repo on @v1
+# scans with the new version on its next run.
+name: Set up security scanners
+description: Installs pinned, checksum-verified gitleaks, osv-scanner, govulncheck and actionlint on a Linux x64 runner and puts them on PATH.
+
+inputs:
+  gitleaks:
+    description: Install gitleaks (secrets in git history).
+    default: "false"
+  osv-scanner:
+    description: Install osv-scanner (known vulnerabilities in dependencies).
+    default: "false"
+  govulncheck:
+    description: Install govulncheck (vulnerable Go code paths). Needs Go on PATH (actions/setup-go) first.
+    default: "false"
+  actionlint:
+    description: Install actionlint (GitHub Actions workflow linter).
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install the requested scanners
+      shell: bash
+      env:
+        WANT_GITLEAKS: ${{ inputs.gitleaks }}
+        WANT_OSV: ${{ inputs.osv-scanner }}
+        WANT_GOVULNCHECK: ${{ inputs.govulncheck }}
+        WANT_ACTIONLINT: ${{ inputs.actionlint }}
+        GITLEAKS_VERSION: 8.30.1
+        GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+        OSV_SCANNER_VERSION: 2.7.1
+        OSV_SCANNER_SHA256: fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8
+        GOVULNCHECK_VERSION: v1.10.0
+        ACTIONLINT_VERSION: 1.7.12
+        ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" != Linux ] || [ "$RUNNER_ARCH" != X64 ]; then
+          echo "::error::setup-scanners runs on Linux x64 only (this runner is $RUNNER_OS $RUNNER_ARCH). Fix: run the scan job on ubuntu-latest."
+          exit 1
+        fi
+        bin="$RUNNER_TEMP/ci-templates-bin"
+        mkdir -p "$bin"
+        cd "$RUNNER_TEMP"
+        if [ "$WANT_GITLEAKS" = true ]; then
+          f="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$f" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/$f"
+          echo "${GITLEAKS_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" -C "$bin" gitleaks
+        fi
+        if [ "$WANT_OSV" = true ]; then
+          curl -sSfL -o "$bin/osv-scanner" "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $bin/osv-scanner" | sha256sum -c -
+          chmod +x "$bin/osv-scanner"
+        fi
+        if [ "$WANT_ACTIONLINT" = true ]; then
+          f="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -sSfL -o "$f" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/$f"
+          echo "${ACTIONLINT_SHA256}  $f" | sha256sum -c -
+          tar -xzf "$f" -C "$bin" actionlint
+        fi
+        if [ "$WANT_GOVULNCHECK" = true ]; then
+          command -v go >/dev/null || { echo "::error::govulncheck needs Go. Fix: add actions/setup-go before this step."; exit 1; }
+          # go install checks the module against the Go checksum database, so the version pin is also a content pin.
+          GOBIN="$bin" go install "golang.org/x/vuln/cmd/govulncheck@${GOVULNCHECK_VERSION}"
+        fi
+        echo "$bin" >> "$GITHUB_PATH"

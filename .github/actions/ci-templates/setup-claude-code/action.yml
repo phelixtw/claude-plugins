@@ -1,0 +1,34 @@
+# Synced copy of phelixtw/ci-templates/actions/setup-claude-code/action.yml. Do not edit it here: change ci-templates, release it, then run
+# its scripts/sync-claude-plugins.sh. ci-templates' CI turns red while this copy differs from its latest release.
+# Installs one exact Claude Code CLI version for plugin checks (claude plugin validate, installs into a clean HOME).
+# Each repo pins its own version, so a new CLI release never turns main red by itself.
+name: Set up Claude Code
+description: Installs a pinned Claude Code CLI from npm with telemetry and non-essential traffic off. Needs Node on PATH.
+
+inputs:
+  version:
+    description: Exact Claude Code version, e.g. 2.1.337.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install Claude Code ${{ inputs.version }}
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"
+        DISABLE_TELEMETRY: "1"
+      run: |
+        set -euo pipefail
+        if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::setup-claude-code needs an exact version like 2.1.337, got '$VERSION'."
+          exit 1
+        fi
+        command -v npm >/dev/null || { echo "::error::setup-claude-code needs Node. Fix: add actions/setup-node before this step."; exit 1; }
+        {
+          echo "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1"
+          echo "DISABLE_TELEMETRY=1"
+        } >> "$GITHUB_ENV"
+        npm install -g --no-audit --no-fund "@anthropic-ai/claude-code@${VERSION}"
+        claude --version

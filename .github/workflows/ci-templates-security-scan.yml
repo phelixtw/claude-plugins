@@ -1,0 +1,146 @@
+# Synced copy of phelixtw/ci-templates/.github/workflows/security-scan.yml. Do not edit it here: change ci-templates, release it, then run
+# its scripts/sync-claude-plugins.sh. ci-templates' CI turns red while this copy differs from its latest release.
+# Security-Scan: the same three scans for every repo, each switchable.
+#   gitleaks     keys, tokens and passwords anywhere in the git history (reads .gitleaks.toml / .gitleaksignore)
+#   osv-scanner  known vulnerabilities in the dependencies the lockfiles name
+#   govulncheck  vulnerable Go code paths, in source and in prebuilt Go binaries
+#
+# Use it as one job of the caller's pipeline:
+#   security-scan:
+#     name: Security-Scan
+#     uses: phelixtw/ci-templates/.github/workflows/security-scan.yml@v1
+#     with:
+#       govulncheck: true
+name: Security-Scan
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner, as JSON (a label string or a list of labels). Must be Linux x64.
+        type: string
+        default: '"ubuntu-latest"'
+      timeout-minutes:
+        type: number
+        default: 15
+      gitleaks:
+        type: boolean
+        default: true
+      gitleaks-args:
+        description: Extra gitleaks arguments, e.g. "--config .gitleaks.toml".
+        type: string
+        default: ""
+      osv-scanner:
+        type: boolean
+        default: true
+      osv-scanner-args:
+        description: osv-scanner arguments.
+        type: string
+        default: scan source -r .
+      govulncheck:
+        type: boolean
+        default: false
+      go-version-file:
+        description: go.mod whose Go version govulncheck runs with.
+        type: string
+        default: go.mod
+      govulncheck-goos:
+        description: Scan Go source as built for this OS (e.g. darwin, windows); empty = the runner's.
+        type: string
+        default: ""
+      govulncheck-goarch:
+        type: string
+        default: ""
+      govulncheck-dirs:
+        description: >-
+          Space-separated Go module folders to scan as source. "auto" scans every go.mod folder and skips (with a note)
+          the ones that do not build for the target, e.g. macOS cgo code on Linux; use govulncheck-binaries for those.
+        type: string
+        default: .
+      govulncheck-binaries:
+        description: Space-separated folders to search for prebuilt Go binaries to scan (what users actually run); empty = none.
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    name: Secrets and vulnerabilities
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
+    timeout-minutes: ${{ inputs.timeout-minutes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks reads every commit
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        if: inputs.govulncheck
+        with:
+          go-version-file: ${{ inputs.go-version-file }}
+          cache: false
+      - uses: ./.github/actions/ci-templates/setup-scanners
+        with:
+          gitleaks: ${{ inputs.gitleaks }}
+          osv-scanner: ${{ inputs.osv-scanner }}
+          govulncheck: ${{ inputs.govulncheck }}
+      - name: Secrets in git history (gitleaks)
+        if: inputs.gitleaks
+        env:
+          ARGS: ${{ inputs.gitleaks-args }}
+        run: |
+          set -f # arguments are split on spaces, never globbed
+          # shellcheck disable=SC2086
+          gitleaks git --redact --no-banner --exit-code 1 -v $ARGS .
+      - name: Known vulnerabilities in dependencies (osv-scanner)
+        if: inputs.osv-scanner
+        env:
+          ARGS: ${{ inputs.osv-scanner-args }}
+        run: |
+          set -f
+          # shellcheck disable=SC2086
+          osv-scanner $ARGS
+      - name: Vulnerable Go code paths (govulncheck)
+        if: inputs.govulncheck
+        env:
+          DIRS: ${{ inputs.govulncheck-dirs }}
+          BINARIES: ${{ inputs.govulncheck-binaries }}
+          SCAN_GOOS: ${{ inputs.govulncheck-goos }}
+          SCAN_GOARCH: ${{ inputs.govulncheck-goarch }}
+        run: |
+          set -uo pipefail
+          set -f
+          failed=0
+          scanned=0
+          if [ -n "$BINARIES" ]; then
+            # shellcheck disable=SC2086
+            while IFS= read -r bin; do
+              go version -m "$bin" >/dev/null 2>&1 || continue # not a Go binary
+              echo "::group::govulncheck binary $bin"
+              govulncheck -mode=binary "$bin" || failed=1
+              echo "::endgroup::"
+              scanned=$((scanned + 1))
+            done < <(find $BINARIES -type f -not -path '*/node_modules/*' | sort)
+          fi
+          [ -n "$SCAN_GOOS" ] && export GOOS="$SCAN_GOOS"
+          [ -n "$SCAN_GOARCH" ] && export GOARCH="$SCAN_GOARCH"
+          auto=false
+          if [ "$DIRS" = auto ]; then
+            auto=true
+            DIRS=$(find . -name go.mod -not -path '*/node_modules/*' -exec dirname {} \; | sort | tr '\n' ' ')
+          fi
+          for d in $DIRS; do
+            if [ "$auto" = true ] && ! (cd "$d" && go build -o "$(mktemp -d)/" ./... >/dev/null 2>&1); then
+              echo "source of $d does not build for ${GOOS:-this runner}; scan its shipped binaries with govulncheck-binaries"
+              continue
+            fi
+            echo "::group::govulncheck source $d"
+            (cd "$d" && govulncheck ./...) || failed=1
+            echo "::endgroup::"
+            scanned=$((scanned + 1))
+          done
+          if [ "$scanned" -eq 0 ]; then
+            echo "::error::govulncheck found nothing to scan. Fix: set govulncheck-dirs or govulncheck-binaries."
+            exit 1
+          fi
+          exit "$failed"
