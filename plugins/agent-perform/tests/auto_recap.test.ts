@@ -348,6 +348,9 @@ test('the links follow the port bin/ap reports on its dash: line', SLOW, async (
   await clock.settle()
   expect(runs).toContainEqual(['open', 'http://localhost:9123/?session=3f8a1c2e'])
   expect(runs).toContainEqual(['open', 'http://localhost:9123/pipeline?session=3f8a1c2e&turn=115'])
+  const texts = (await ui.findAll({ type: 'Text' })).map((t: any) => t.text).join(' ')
+  expect(texts).not.toContain('dash:')
+  expect(texts).not.toContain('localhost:9123')
   await ui.unmount()
   statsOut = STATS + '\ndash:http://localhost:8787'
 })

@@ -80,7 +80,7 @@ The version shown is an example; see [available tags](https://github.com/phelixt
    ```sh
    mkdir -p ~/.config/agent-perform && echo 9100 > ~/.config/agent-perform/port
    ```
-   Or set `AGENT_PERFORM_PORT=9100` in the environment Claude Code starts from. The environment variable takes priority over the file. Invalid values are ignored and the default is used.
+   Or set `AGENT_PERFORM_PORT=9100` in the environment Claude Code starts from. The environment variable takes priority over the file. Values that aren't whole numbers from 1024 to 65535 are ignored, and the next source is used: the environment variable, then the file, then 8787.
 3. Remove the running container:
    ```sh
    podman rm -f agent-perform-dashboard

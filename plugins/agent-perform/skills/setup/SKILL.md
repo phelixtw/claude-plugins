@@ -63,7 +63,7 @@ probe stay off; tell the user this platform is not supported. On Apple Silicon,
 a "bad CPU type" or "killed" error means the plugin copy is damaged: reinstall
 the plugin.
 
-## Dashboard not showing anything at localhost:8787
+## Dashboard not showing anything at localhost:<port>
 
 The dashboard runs from the image `ghcr.io/phelixtw/agent-perform-dashboard:<plugin version>`
 (linux/arm64), in a container named `agent-perform-dashboard`. The `SessionStart` hook

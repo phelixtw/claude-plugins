@@ -22,8 +22,16 @@ func TestDashPort(t *testing.T) {
 	if p, u := DashPort(), DashURL(); p != 9002 || u != "http://127.0.0.1:9002" {
 		t.Errorf("the variable wins over the file: %d %s", p, u)
 	}
-	t.Setenv("AGENT_PERFORM_PORT", "80")
-	if p := DashPort(); p != 9001 {
-		t.Errorf("a port below 1024 is ignored, got %d", p)
+	for _, bad := range []string{"80", "+9004", "90 04", "70000", "x"} {
+		t.Setenv("AGENT_PERFORM_PORT", bad)
+		if p := DashPort(); p != 9001 {
+			t.Errorf("AGENT_PERFORM_PORT=%q is not a port and must fall back to the file, got %d", bad, p)
+		}
+	}
+	for in, want := range map[string]int{" 9003\n": 9003, "09005": 9005} {
+		t.Setenv("AGENT_PERFORM_PORT", in)
+		if p := DashPort(); p != want {
+			t.Errorf("AGENT_PERFORM_PORT=%q gives %d, want %d", in, p, want)
+		}
 	}
 }

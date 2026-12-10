@@ -80,7 +80,7 @@ podman rm -f agent-perform-dashboard
    ```sh
    mkdir -p ~/.config/agent-perform && echo 9100 > ~/.config/agent-perform/port
    ```
-   或在啟動 Claude Code 的環境中設定 `AGENT_PERFORM_PORT=9100`。環境變數的優先順序高於檔案。無效的值會被忽略，並使用預設值。
+   或在啟動 Claude Code 的環境中設定 `AGENT_PERFORM_PORT=9100`。環境變數的優先順序高於檔案。不是 1024 至 65535 的整數時，會忽略該值並改用下一個來源：環境變數、檔案，最後是 8787。
 3. 移除正在執行的容器：
    ```sh
    podman rm -f agent-perform-dashboard

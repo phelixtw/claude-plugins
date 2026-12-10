@@ -32,8 +32,13 @@ func Home() string { return os.Getenv("HOME") }
 // ~/.config/agent-perform/port, else 8787. The dashboard listens on 127.0.0.1 only and has no password,
 // so a port is the only thing to choose; anything outside 1024-65535 is ignored.
 func DashPort() int {
+	// Digits only after trimming the ends (no sign, no inner spaces), the rule podman.sh's dash_port follows too.
 	pick := func(s string) int {
-		if n, err := strconv.Atoi(strings.TrimSpace(s)); err == nil && n >= 1024 && n <= 65535 {
+		s = strings.TrimSpace(s)
+		if s == "" || strings.Trim(s, "0123456789") != "" {
+			return 0
+		}
+		if n, err := strconv.Atoi(s); err == nil && n >= 1024 && n <= 65535 {
 			return n
 		}
 		return 0
