@@ -87,7 +87,7 @@ func entryOf(path string, s *Session) fileStat {
 	if err != nil {
 		return fs
 	}
-	fs.Sig, fs.Born, fs.Mod = statSigOf(st), birthTime(st), float64(st.ModTime().UnixNano())/1e9
+	fs.Sig, fs.Born, fs.Mod = statSigOf(st), birthTime(path, st), float64(st.ModTime().UnixNano())/1e9
 	if s != nil {
 		for _, t := range s.Turns {
 			fs.Ats = append(fs.Ats, t.At)

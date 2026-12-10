@@ -268,6 +268,21 @@ test('parallel calls show the newest with +N; refused and failed calls show thei
   await ui.unmount()
 })
 
+test('every history cell takes a theme colour, so a dark pane in a light terminal still shows it', SLOW, async ($, on) => {
+  const { clock } = setup($, on)
+  await ready($, clock)
+  await $.tool.call({ tool: 'Bash', command: 'ls' } as any)
+  await clock.settle()
+  const { ui } = await mount($, { columns: 120 })
+  await ui.press({ key: 'ar-live' })
+  const texts = await ui.pane.findAll({ type: 'Text' })
+  for (const want of [/^\d\d:\d\d:\d\d$/, /^ Bash\s*$/, /^ ls\s*$/]) {
+    const cell = texts.find((t: any) => want.test(t.text))
+    expect(cell?.props.color).toBe('text')
+  }
+  await ui.unmount()
+})
+
 test('row 3 spans the band with its time at the right edge, short or long', SLOW, async ($, on) => {
   const { clock } = setup($, on)
   await ready($, clock)

@@ -5,9 +5,11 @@ import (
 	"bytes"
 	"compress/gzip"
 	_ "embed"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"math"
 	"net"
 	"net/http"
@@ -463,7 +465,11 @@ func get(path, query string, gz bool, pages func(pageKey) string) (int, map[stri
 	case strings.HasPrefix(path, "/type"): // the Mod's numbers for one conversation
 		return typeReply(q)
 	case strings.HasPrefix(path, "/health"):
-		return 200, map[string]string{"X-AP-Root": common.PluginRoot()}, []byte("ok")
+		hdr := map[string]string{"X-AP-Root": common.PluginRoot(), "X-AP-Version": common.Version}
+		if os.Getenv("AP_CONTAINER") != "" {
+			hdr["X-AP-Container"] = "1"
+		}
+		return 200, hdr, []byte("ok")
 	}
 	days := defaultDays
 	if v := q["days"]; len(v) > 0 {
@@ -610,6 +616,26 @@ func pipelineCached(k pipeKey) string {
 type cacheHit struct {
 	at   time.Time
 	html string
+	sig  string // dataSig when rendered
+}
+
+// dataSig changes whenever a transcript is written. A page rendered before
+// that is not served: the next page opened would count the new turns and
+// disagree with it.
+func dataSig() string {
+	var n, size, newest int64
+	filepath.WalkDir(projects(), func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".jsonl") {
+			return nil
+		}
+		if st, err := d.Info(); err == nil {
+			n++
+			size += st.Size()
+			newest = max(newest, st.ModTime().UnixNano())
+		}
+		return nil
+	})
+	return strconv.FormatInt(n, 10) + ":" + strconv.FormatInt(size, 10) + ":" + strconv.FormatInt(newest, 10)
 }
 
 // handler is dashboard.serve()'s Handler plus the state its closure held.
@@ -633,7 +659,7 @@ func newHandler(port int) *handler {
 func NewHandler(port int) http.Handler { return newHandler(port) }
 
 // fill renders one page into the cache; cache reads never wait on this.
-func (h *handler) fill(k pageKey) cacheHit {
+func (h *handler) fill(k pageKey, sig string) cacheHit {
 	busy.Add(1)
 	defer busy.Add(-1)
 	defer func() {
@@ -642,7 +668,7 @@ func (h *handler) fill(k pageKey) cacheHit {
 		h.mu.Unlock()
 	}()
 	at := Now()
-	hit := cacheHit{at, render(k)}
+	hit := cacheHit{at, render(k), sig}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if _, ok := h.hits[k]; !ok {
@@ -667,10 +693,11 @@ func (h *handler) page(k pageKey) string {
 	h.mu.Lock()
 	hit, ok := h.hits[k]
 	h.mu.Unlock()
-	if !ok {
-		return h.fill(k).html
+	sig := dataSig()
+	if !ok || hit.sig != sig {
+		return h.fill(k, sig).html
 	}
-	if Now().Sub(hit.at) > pageTTL {
+	if Now().Sub(hit.at) > pageTTL { // same data; only the clock-relative wording can be stale
 		h.mu.Lock()
 		start := !h.refreshing[k]
 		h.refreshing[k] = true
@@ -678,7 +705,7 @@ func (h *handler) page(k pageKey) string {
 		if start {
 			go func() {
 				defer logPanic("dashboard refresh")
-				h.fill(k)
+				h.fill(k, sig)
 			}()
 		}
 	}
@@ -743,9 +770,20 @@ func (h *handler) doPOST(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if path == "/optimize/run" {
-		startAudit(h.clear)
+		out := ojson.NewObject().Set("ok", true)
+		req, err := optimizeRequest(r)
+		switch {
+		case err != nil:
+		case req.Revert != "":
+			err = revertFix(req.Revert, req.Audit)
+		default:
+			err = enqueue(req.Fix, req.Audit, h.clear)
+		}
+		if err != nil {
+			out.Set("ok", false).Set("error", err.Error())
+		}
 		h.clear()
-		status, hd, body := replyJSON(ojson.NewObject().Set("ok", true).Set("running", true))
+		status, hd, body := replyJSON(out)
 		send(w, status, hd, body)
 		return
 	}
@@ -765,6 +803,22 @@ func (h *handler) doPOST(w http.ResponseWriter, r *http.Request) {
 	}
 	status, hd, body := replyJSON(out)
 	send(w, status, hd, body)
+}
+
+type optRequest struct {
+	Fix    string `json:"fix"`
+	Revert string `json:"revert"`
+	Audit  int64  `json:"audit"`
+}
+
+// optimizeRequest reads an empty body as "run the audit".
+func optimizeRequest(r *http.Request) (optRequest, error) {
+	raw, _ := io.ReadAll(io.LimitReader(r.Body, 4096))
+	var req optRequest
+	if len(bytes.TrimSpace(raw)) > 0 && json.Unmarshal(raw, &req) != nil {
+		return optRequest{}, errors.New("要求的格式不對")
+	}
+	return req, nil
 }
 
 // forgetRequest runs the POST /forget body through forget().
@@ -819,6 +873,15 @@ const errorPage = `<!DOCTYPE HTML>
 </html>
 `
 
+// listenHost is 127.0.0.1 unless AP_LISTEN_HOST says otherwise: the Podman container listens on 0.0.0.0
+// inside its own network, and Podman publishes the port on the host's 127.0.0.1 only.
+func listenHost() string {
+	if h := os.Getenv("AP_LISTEN_HOST"); h != "" {
+		return h
+	}
+	return "127.0.0.1"
+}
+
 // Serve is the long-running local service (`dashboard.py --serve <port>`).
 func Serve(port int) error {
 	h := newHandler(port)
@@ -826,6 +889,7 @@ func Serve(port int) error {
 	lastReq.Store(time.Now().UnixNano())
 	debug.SetMemoryLimit(1 << 30) // backstop: a rebuild collects harder instead of growing
 	prices.Start()
+	resumeOptimize(h.clear)
 	go h.watch()
 	startStatsTicker()
 	ln, err := inheritedListener()
@@ -833,7 +897,7 @@ func Serve(port int) error {
 		return err
 	}
 	if ln == nil {
-		if ln, err = net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port)); err != nil {
+		if ln, err = net.Listen("tcp", net.JoinHostPort(listenHost(), strconv.Itoa(port))); err != nil {
 			return err
 		}
 	}

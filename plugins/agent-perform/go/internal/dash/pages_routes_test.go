@@ -367,3 +367,30 @@ func TestTurnContext(t *testing.T) {
 		t.Error("second call missed the cache")
 	}
 }
+
+func TestOptimizeRunPost(t *testing.T) {
+	fx := newOptFix(t)
+	saveState(optState{At: 100, OK: true, Findings: []Finding{{ID: "AP1", Files: []string{fx.claudeMD}, Action: "rewrite"}}})
+	h := NewHandler(8787)
+	for _, hdr := range []map[string]string{{"Origin": "http://evil.example"}, nil} {
+		if w := do(h, "POST", "/optimize/run", hdr, "{}"); w.Code != 403 {
+			t.Errorf("origin %v: %d", hdr, w.Code)
+		}
+	}
+	origin := map[string]string{"Origin": "http://127.0.0.1:8787"}
+	for body, want := range map[string]string{`{"fix":"nope","audit":100}`: "找不到這一項", `{"fix":"AP1","audit":99}`: "健檢結果已經更新", "not json": "格式不對"} {
+		if w := do(h, "POST", "/optimize/run", origin, body); !strings.Contains(w.Body.String(), `"ok": false`) || !strings.Contains(w.Body.String(), want) {
+			t.Errorf("%s: %s", body, w.Body)
+		}
+	}
+	if w := do(h, "POST", "/optimize/run", origin, `{"fix":"AP1","audit":100}`); !strings.Contains(w.Body.String(), `"ok": true`) {
+		t.Fatalf("fix: %s", w.Body)
+	}
+	waitFor(t, "AP1", func(st optState) bool { return idle(st) && st.Fixes["AP1"].OK })
+	if w := do(h, "POST", "/optimize/run", map[string]string{"Origin": "http://localhost:8787"}, ""); !strings.Contains(w.Body.String(), `"ok": true`) {
+		t.Fatalf("audit: %s", w.Body)
+	}
+	if st := waitFor(t, "the audit", func(st optState) bool { return idle(st) && st.At != 100 }); !st.OK || len(st.Findings) != 8 {
+		t.Errorf("an empty body runs the audit: %+v", st)
+	}
+}

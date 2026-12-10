@@ -1,6 +1,8 @@
 package dash
 
 import (
+	"math"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -158,6 +160,7 @@ func sessionBody(found *Session, base float64, focus string) string {
 	lensN := 0
 	prevDay := ""
 	repReasons := ojson.Obj(ojson.GetOr(rep, "reasons"))
+	heat := heatScale(turns)
 	for i0, t := range turns {
 		i := i0 + 1
 		u := t.Usage
@@ -248,12 +251,21 @@ func sessionBody(found *Session, base float64, focus string) string {
 			n     int
 			where string
 		}
+		// One pill per limit, main and subagent counts together, as the day page counts them.
 		var lims []lim
-		for _, k := range t.Limits.Keys {
-			lims = append(lims, lim{k, t.Limits.N[k], ""})
-		}
-		for _, k := range t.SubLimits.Keys {
-			lims = append(lims, lim{k, t.SubLimits.N[k], "（在 subagent 裡）"})
+		for _, k := range append(append([]string{}, t.Limits.Keys...), t.SubLimits.Keys...) {
+			if slices.ContainsFunc(lims, func(l lim) bool { return l.k == k }) {
+				continue
+			}
+			m, sub := t.Limits.N[k], t.SubLimits.N[k]
+			where := ""
+			switch {
+			case m > 0 && sub > 0:
+				where = "（主對話 " + strconv.Itoa(m) + "、subagent " + strconv.Itoa(sub) + "）"
+			case sub > 0:
+				where = "（在 subagent 裡）"
+			}
+			lims = append(lims, lim{k, m + sub, where})
 		}
 		for _, l := range lims {
 			seenF["limit"] = true
@@ -275,13 +287,6 @@ func sessionBody(found *Session, base float64, focus string) string {
 		if rewriteFlagged(t, i-1) {
 			seenF["cache"] = true
 			prob += hitPill(hitRate(u), t.Rewrite, u.Cost, false)
-		}
-		warn := ""
-		for _, f := range fl {
-			if listed[f.name] {
-				warn = "warn"
-				break
-			}
 		}
 		var tags []string
 		for k := range seenF {
@@ -317,10 +322,10 @@ func sessionBody(found *Session, base float64, focus string) string {
 			`<td class="prob" data-v="` + py.F(costBad, 4) + `" data-tags="` + Esc(strings.Join(tags, " ")) + `">` + prob + `</td>` +
 			`<td class="tok dim` + over + `" title="cache 讀 ` + py.Comma(u.Cr) + ` · cache 寫 ` + py.Comma(u.Cw) +
 			` · 新 input ` + py.Comma(u.In) + ` · output ` + py.Comma(u.Out) +
-			` · API 呼叫 ` + strconv.Itoa(t.Calls) + ` 次 · 最大一次 ` + py.Comma(t.CtxPeak) + `">` + toks(pi(t.CtxPeak)) + `</td>` + `<td class="mdlc">` + modelTag(t.Models) + `</td>` + timeTd
+			` · API 呼叫 ` + strconv.Itoa(t.Calls) + ` 次 · 最大一次 ` + py.Comma(t.CtxPeak) + `">` + peakCell(t.CtxPeak) + `</td>` + `<td class="mdlc">` + modelTag(t.Models) + `</td>` + timeTd
 		cells += `<td class="tools dim">` + toolsS + `</td>`
 		cells += `<td class="prompt">` + promptCell(t.Prompt) + queued.String() + `</td>`
-		rows = append(rows, lrow{`<tr id="t` + strconv.Itoa(i) + `" class="` + warn + `" onclick="location='/pipeline?session=` + Qv(found.ID) + `&at=` + py.FloatRepr(t.At) + `'">` + cells + `</tr>`, lensHit(focus, t, i0, w)})
+		rows = append(rows, lrow{`<tr id="t` + strconv.Itoa(i) + `"` + heat(t) + ` onclick="location='/pipeline?session=` + Qv(found.ID) + `&at=` + py.FloatRepr(t.At) + `'">` + cells + `</tr>`, lensHit(focus, t, i0, w)})
 		if rows[len(rows)-1].hit {
 			lensN++
 		}
@@ -423,4 +428,37 @@ func sessionSpan(turns []*Turn) string {
 		return days[0][5:]
 	}
 	return days[0][5:] + "～" + days[len(days)-1][5:]
+}
+
+// peakCell is "—" when no call of the turn reported usage (every call failed),
+// which the turn page says in words too.
+func peakCell(peak int64) string {
+	if peak == 0 {
+		return "—"
+	}
+	return toks(pi(peak))
+}
+
+// heatScale colours each turn's row from green (the conversation's fewest
+// tokens) to red (its most), on a log scale: turns run from thousands to
+// millions of tokens, so a linear scale would leave nearly all of them green.
+func heatScale(turns []*Turn) func(*Turn) string {
+	lo, hi := math.Inf(1), math.Inf(-1)
+	for _, t := range turns {
+		if n := turnTokens(t); n > 0 {
+			v := math.Log(float64(n))
+			lo, hi = min(lo, v), max(hi, v)
+		}
+	}
+	return func(t *Turn) string {
+		n := turnTokens(t)
+		if n <= 0 {
+			return ""
+		}
+		f := 0.0
+		if hi > lo {
+			f = (math.Log(float64(n)) - lo) / (hi - lo)
+		}
+		return ` class="heat" style="--heat:hsl(` + strconv.Itoa(int(math.Round(120*(1-f)))) + ` 70% 45%)"`
+	}
 }

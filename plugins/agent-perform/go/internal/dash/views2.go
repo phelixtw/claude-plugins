@@ -91,17 +91,19 @@ func Overview(sessions []*Session, days int, rngFrom, rngTo string) string {
 	dayHead := []string{"日期", "花費", "回合數", "Tag", "可以省的"}
 	monthHead := func(mkey string, mdays []string) string {
 		cost := 0.0
-		segs := 0
+		ids := map[string]bool{} // a conversation spanning days counts once, as in the total above
 		for _, d := range mdays {
 			dc := 0.0
 			if dd := dayDeles.get(d); dd != nil {
 				dc = dd.cost
 			}
 			cost += perDay[d].u.Cost + dc
-			segs += len(perDay[d].sessions)
+			for id := range perDay[d].sessions {
+				ids[id] = true
+			}
 		}
 		return `<b>` + Esc(mkey) + `</b><span class="dim">` + strconv.Itoa(len(mdays)) + ` 天 · ` +
-			money(cost) + ` · ` + strconv.Itoa(segs) + ` 個對話</span>`
+			money(cost) + ` · ` + strconv.Itoa(len(ids)) + ` 個對話</span>`
 	}
 	monSet := map[string]bool{}
 	for _, k := range dayOrder {
@@ -380,10 +382,6 @@ func dayLens(sessions []*Session, d, focus string) string {
 				repeated++
 			}
 		}
-		flagAttr := ""
-		if w.total > 0 {
-			flagAttr = ` class="warn"`
-		}
 		metas = append(metas, metaT{s.ID, u.Cost, picked, w})
 		tags := sessionTags(picked, w, repeated, u.Cost)
 		if tags == "" {
@@ -401,7 +399,7 @@ func dayLens(sessions []*Session, d, focus string) string {
 			}
 		}
 		lensN += hits
-		rows = append(rows, rowT{w.total, `<tr id="s` + Esc(s.ID) + `"` + flagAttr + ` onclick="location='/?session=` + Qv(s.ID) + `'">` +
+		rows = append(rows, rowT{w.total, `<tr id="s` + Esc(s.ID) + `" onclick="location='/?session=` + Qv(s.ID) + `'">` +
 			`<td class="mono">` + Esc(s.ID) + `</td>` +
 			`<td class="ts">` + fromTimestamp(picked[0].At).Format("15:04") + `</td>` +
 			`<td class="dim">` + Esc(s.Proj) + `</td>` +

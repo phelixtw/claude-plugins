@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"agentperform/internal/common"
 	"agentperform/internal/hooks"
 )
 
@@ -44,7 +45,8 @@ func newFlowEnv(t *testing.T, sid string) *flowEnv {
 	dash := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasPrefix(r.URL.Path, "/health"):
-			w.Header().Set("X-AP-Root", root)
+			w.Header().Set("X-AP-Container", "1")
+			w.Header().Set("X-AP-Version", common.Version)
 			fmt.Fprint(w, "ok")
 		case strings.HasPrefix(r.URL.Path, "/type"):
 			fmt.Fprintf(w, `{"row": {"id": %q, "cost": 1.5, "waste": 0.4, "turn_n": 3, "ctx_delta": 86000, "ctx_usual": 6000}}`, sid+"-0000")
@@ -54,8 +56,11 @@ func newFlowEnv(t *testing.T, sid string) *flowEnv {
 	}))
 	t.Cleanup(dash.Close)
 	t.Setenv("AP_DASH_URL", dash.URL)
-	oldDash := hooks.DashURL
-	t.Cleanup(func() { hooks.DashURL = oldDash })
+	oldDash, oldEngine := hooks.DashURL, hooks.Engine
+	t.Cleanup(func() { hooks.DashURL, hooks.Engine = oldDash, oldEngine })
+	hooks.Engine = func() string { return filepath.Join(bin, "podman") } // never the real one
+	stub("podman", "exit 1")
+	t.Setenv("AP_ENGINE", filepath.Join(bin, "podman")) // bin/ap runs as its own process
 	hooks.DashURL = dash.URL
 
 	f.transcript = filepath.Join(f.home, ".claude", "projects", "p", sid+"-0000.jsonl")

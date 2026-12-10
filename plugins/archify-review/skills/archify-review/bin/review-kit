@@ -1,6 +1,9 @@
 #!/bin/sh
-# review-kit launcher: runs the prebuilt binary for this OS/arch, else falls back to `go run`.
+# review-kit launcher: runs in the archify-review container (Podman or Docker). With ARCHIFY_NO_CONTAINER=1,
+# the tests' switch, it runs the prebuilt binary for this OS/arch, else falls back to `go run`.
 here=$(cd "$(dirname "$0")" && pwd)
+. "$here/container.sh"
+if container_ok; then container_run review-kit "$@"; fi
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
 case $(uname -m) in
   arm64|aarch64) arch=arm64 ;;

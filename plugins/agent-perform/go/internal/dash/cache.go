@@ -337,14 +337,6 @@ func saveCaches() {
 	os.Rename(tmp, parseCacheFile())
 }
 
-// birthTime is st_birthtime (macOS), else the mtime.
-func birthTime(st os.FileInfo) float64 {
-	if sys, ok := st.Sys().(*syscall.Stat_t); ok {
-		return float64(sys.Birthtimespec.Sec) + float64(sys.Birthtimespec.Nsec)/1e9
-	}
-	return float64(st.ModTime().UnixNano()) / 1e9
-}
-
 // ── idle release ─────────────────────────────────────────────────────────
 //
 // While no page is open the service keeps nothing: after idleAfter without a
@@ -361,41 +353,28 @@ var (
 
 	snapMu    sync.Mutex
 	snaps     = map[string]snapHit{} // bundle and pipeline bodies by path?query
-	snapBusy  = map[string]bool{}
 	loadOnce  sync.Once
 	loadReset sync.Mutex
 )
 
 type snapHit struct {
 	body string
-	disk bool // loaded from disk: stale until re-rendered
+	disk bool   // loaded from disk
+	sig  string // dataSig when rendered
 }
 
-// swr is fn(), except that a body loaded from disk is answered at once and re-rendered behind it.
+// swr is fn(), except that a body loaded from disk is answered at once when
+// no transcript has changed since it was rendered; otherwise it is stale and
+// fn() renders the page again.
 func swr(key string, fn func() string) string {
 	if !serving.Load() {
 		return fn()
 	}
+	sig := dataSig()
 	snapMu.Lock()
 	hit, ok := snaps[key]
-	start := ok && hit.disk && !snapBusy[key]
-	if start {
-		snapBusy[key] = true
-	}
 	snapMu.Unlock()
-	if ok && hit.disk {
-		if start {
-			busy.Add(1)
-			go func() {
-				defer busy.Add(-1)
-				defer logPanic("dashboard snapshot refresh")
-				body := fn()
-				snapMu.Lock()
-				snaps[key] = snapHit{body: body}
-				delete(snapBusy, key)
-				snapMu.Unlock()
-			}()
-		}
+	if ok && hit.disk && hit.sig == sig {
 		return hit.body
 	}
 	body := fn()
@@ -403,7 +382,7 @@ func swr(key string, fn func() string) string {
 	if len(snaps) > 100 { // ponytail: crude bound, LRU if it ever matters
 		clear(snaps)
 	}
-	snaps[key] = snapHit{body: body}
+	snaps[key] = snapHit{body: body, sig: sig}
 	snapMu.Unlock()
 	return body
 }
@@ -415,32 +394,46 @@ type diskPage struct {
 	Focus           string
 	At              time.Time
 	HTML            string
+	Sig             string
 }
 
 // pageCacheVersion changes whenever page markup changes, so a cache saved by an older build is not served.
 const pageCacheVersion = "pages-v3" // v3: tool= rows, their ids and the focus script
 
 type diskCache struct {
-	Version string
-	Pages   []diskPage
-	Snaps   map[string]string
+	Version  string
+	Pages    []diskPage
+	Snaps    map[string]string
+	SnapSigs map[string]string
+}
+
+// cacheVersion ties saved pages to this build too, so an update never serves
+// pages with the old markup.
+func cacheVersion() string {
+	v := pageCacheVersion
+	if exe, err := os.Executable(); err == nil {
+		if st, err := os.Stat(exe); err == nil {
+			v += ":" + strconv.FormatInt(st.Size(), 10) + ":" + strconv.FormatInt(st.ModTime().UnixNano(), 10)
+		}
+	}
+	return v
 }
 
 func cacheFile() string { return claudeFile("agent-perform-dash-cache.gob.gz") }
 
 func (h *handler) save() {
-	d := diskCache{Version: pageCacheVersion}
-	d.Snaps = map[string]string{}
+	d := diskCache{Version: cacheVersion()}
+	d.Snaps, d.SnapSigs = map[string]string{}, map[string]string{}
 	h.mu.Lock()
 	for _, k := range h.order {
 		if hit, ok := h.hits[k]; ok {
-			d.Pages = append(d.Pages, diskPage{k.days, k.day, k.sid, k.page, k.rng[0], k.rng[1], k.since, k.focus, hit.at, hit.html})
+			d.Pages = append(d.Pages, diskPage{k.days, k.day, k.sid, k.page, k.rng[0], k.rng[1], k.since, k.focus, hit.at, hit.html, hit.sig})
 		}
 	}
 	h.mu.Unlock()
 	snapMu.Lock()
 	for k, v := range snaps {
-		d.Snaps[k] = v.body
+		d.Snaps[k], d.SnapSigs[k] = v.body, v.sig
 	}
 	snapMu.Unlock()
 	tmp := cacheFile() + ".tmp"
@@ -478,14 +471,14 @@ func (h *handler) load() {
 			return
 		}
 		var d diskCache
-		if gob.NewDecoder(zr).Decode(&d) != nil || d.Version != pageCacheVersion {
+		if gob.NewDecoder(zr).Decode(&d) != nil || d.Version != cacheVersion() {
 			return
 		}
 		h.mu.Lock()
 		for _, p := range d.Pages {
 			k := pageKey{p.Days, p.Day, p.Sid, p.Page, p.Focus, [2]string{p.From, p.To}, p.Since}
 			if _, ok := h.hits[k]; !ok {
-				h.hits[k] = cacheHit{p.At, p.HTML}
+				h.hits[k] = cacheHit{p.At, p.HTML, p.Sig}
 				h.order = append(h.order, k)
 			}
 		}
@@ -493,7 +486,7 @@ func (h *handler) load() {
 		snapMu.Lock()
 		for k, b := range d.Snaps {
 			if _, ok := snaps[k]; !ok {
-				snaps[k] = snapHit{b, true}
+				snaps[k] = snapHit{b, true, d.SnapSigs[k]}
 			}
 		}
 		snapMu.Unlock()

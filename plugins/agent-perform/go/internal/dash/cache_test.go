@@ -66,24 +66,43 @@ func TestPollGateBlocksCachedUntilFileChanges(t *testing.T) {
 	}
 }
 
-func TestSavedPagesComeBackStale(t *testing.T) {
+func TestSavedPagesComeBackWhileCurrent(t *testing.T) {
 	testHome(t)
 	serving.Store(true)
 	defer serving.Store(false)
 	h := newHandler(0)
 	k := pageKey{days: 7, page: "context"}
-	h.hits[k], h.order = cacheHit{Now().Add(-time.Hour), "<p>x</p>"}, []pageKey{k}
-	snaps = map[string]snapHit{"b?section=repeats": {body: "r"}}
+	h.hits[k], h.order = cacheHit{Now().Add(-time.Hour), "<p>x</p>", "sig"}, []pageKey{k}
+	snaps = map[string]snapHit{"b?section=repeats": {body: "r", sig: dataSig()}, "b?section=old": {body: "old", sig: "before"}}
 	h.save()
 	h.clear()
 	snaps = map[string]snapHit{}
 	loadOnce = sync.Once{}
 	h.load()
-	if got := h.hits[k].html; got != "<p>x</p>" {
-		t.Errorf("page not restored: %q", got)
+	if got := h.hits[k]; got.html != "<p>x</p>" || got.sig != "sig" {
+		t.Errorf("page not restored: %+v", got)
 	}
 	if got := swr("b?section=repeats", func() string { return "fresh" }); got != "r" {
-		t.Errorf("snapshot not served first: %q", got)
+		t.Errorf("a snapshot of unchanged transcripts is served: %q", got)
+	}
+	if got := swr("b?section=old", func() string { return "fresh" }); got != "fresh" {
+		t.Errorf("a snapshot from before the transcripts changed must be rendered again: %q", got)
+	}
+}
+
+// A page rendered before a transcript changed must not be served: the next
+// page opened would count the new turns and disagree with it.
+func TestPageRerendersWhenTranscriptsChange(t *testing.T) {
+	testHome(t)
+	h := newHandler(0)
+	k := pageKey{days: 7, page: "context"}
+	h.hits[k], h.order = cacheHit{Now(), "<p>stale</p>", dataSig()}, []pageKey{k}
+	if got := h.page(k); got != "<p>stale</p>" {
+		t.Fatalf("unchanged data must serve the cached page, got %q", py.Head(got, 80))
+	}
+	writeRows(t, filepath.Join(projects(), "-x", "new.jsonl"), userRec(1_700_000_000, "hi"))
+	if got := h.page(k); got == "<p>stale</p>" {
+		t.Error("a page from before the transcript changed was served")
 	}
 }
 

@@ -913,7 +913,7 @@ func wrapperRun(t *testing.T, path string, args ...string) (int, string, string)
 	script, _ := filepath.Abs("../../bin/review-kit")
 	cmd := exec.Command(script, args...)
 	cmd.Dir = t.TempDir()
-	cmd.Env = append(os.Environ(), "PATH="+path)
+	cmd.Env = append(os.Environ(), "PATH="+path, "ARCHIFY_NO_CONTAINER=1") // the host path; a deployed image is not this checkout
 	var so, se bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &so, &se
 	code := 0

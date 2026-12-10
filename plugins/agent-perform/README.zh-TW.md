@@ -8,29 +8,41 @@ agent-perform 是一個 Claude Code 的 Claude Mod。它顯示在輸入框上方
 
 ![輸入框上方的 Claude Mod](readme-assets/08-mod.gif)
 
-## 安裝：四步
+## 安裝
 
-1. 加入 marketplace：
+1. 安裝並啟動 Docker Desktop 或 Podman。如果兩者都有安裝，plugin 會使用 Podman。
+2. 加入 marketplace：
 
    ```
    /plugin marketplace add phelixtw/claude-plugins
    ```
 
-2. 安裝：
+3. 安裝 plugin：
 
    ```
    /plugin install agent-perform@phelix-plugins
    ```
 
-3. 開一個新 session，輸入：
+4. 啟動新的 session。SessionStart hook 會啟動 `agent-perform-dashboard` 容器；如果尚未下載該 plugin 版本的映像檔，也會一併下載。Dashboard 會在 `http://localhost:8787` 提供服務。
+5. 執行 `/agent-perform:setup`。它會檢查容器引擎、dashboard 和 `bin/ap`。你也可以在瀏覽器開啟 `http://localhost:8787` 確認。
+   - 如果要使用 Optimize 頁面的 Run 按鈕，請在 Mac 上執行 `claude setup-token`，再建立 `~/.config/agent-perform/container.env`，內容只有一行 `CLAUDE_CODE_OAUTH_TOKEN=<the token>`，並執行 `chmod 600 ~/.config/agent-perform/container.env`。接著執行 `podman rm -f agent-perform-dashboard` 移除並重新啟動 dashboard，再開啟新的 session。使用 Docker 時請改執行 `docker rm -f agent-perform-dashboard`。
 
-   ```
-   /agent-perform:setup
-   ```
+**介面為繁體中文。** Claude Mod 和 dashboard 的所有文字都是繁體中文。
 
-   setup 會檢查儀表板與 `bin/ap`，不下載任何模型。
+**僅支援 Apple Silicon 的 macOS。** `bin/ap` 僅支援 darwin/arm64。
 
-4. 從下一個 session 起，輸入框上方就有 Claude Mod；後台用瀏覽器打開 `http://localhost:8787`。
+## 更新與回復上一版
+
+要更新，請在 Claude Code 執行以下指令，然後啟動新的 session：
+
+```
+/plugin marketplace update phelix-plugins
+/plugin update agent-perform@phelix-plugins
+```
+
+新的 session 開始時，plugin 會以目前安裝版本的映像檔替換 dashboard 容器。確認更新沒問題後，可執行 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
+
+如果不降級 plugin 就要回復 dashboard，請把前一版映像檔 tag 寫入 `~/.config/agent-perform/image`，再執行 `podman rm -f agent-perform-dashboard`（使用 Docker 時改成 `docker rm -f agent-perform-dashboard`）移除容器，然後啟動新的 session。刪除該檔案即可恢復使用 plugin 版本對應的映像檔。2.1.8 是第一個容器版本，因此目前可能還沒有更早的容器 tag。請見[可用的 tag](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)。
 
 ## Claude Mod：輸入框上方的即時數字
 
@@ -101,7 +113,7 @@ Claude Mod 在輸入框上方顯示即時數字和 Claude Code 正在做的事�
 
 ## 資料從哪來、存在哪
 
-- 一切在本機執行。儀表板（`localhost:8787`）只監聽 `127.0.0.1`，plugin 不把對話送出機器。
+- Dashboard 在本機容器中執行，只監聽 `127.0.0.1`。它可以存取 `~/.claude`（可讀寫）、存在時的 `~/Gits`、唯讀的 `~/.gitconfig`，以及 `~/.claude` 內 symlink 指向的外部資料夾（唯讀）。
 - 對外連線只有一個，不帶對話內容：每天一次從 Anthropic 官方文件抓模型價格（失敗時每小時重試）。
 - 「優化」頁按下時會跑 `claude -p`，用的是你的訂閱額度。Stop hook 在設定改變後會跑一次 `claude -p "/context"`，記下 context 各分類的大小。
 - 儀表板讀 Claude Code 自己的 transcript：`~/.claude/projects/<工作目錄>/<session id>.jsonl`，以及 `subagents/` 底下的檔案。plugin 不另存完整對話。
@@ -111,19 +123,25 @@ Claude Mod 在輸入框上方顯示即時數字和 Claude Code 正在做的事�
 
 ## 常見問題
 
-**打不開 `http://localhost:8787`，或看不到 Claude Mod。** 輸入 `/agent-perform:setup`，它會檢查儀表板與 `bin/ap`。
+**`http://localhost:8787` 打不開，或 Claude Mod 沒出現。** 執行 `/agent-perform:setup`，它會檢查容器引擎、dashboard 和 `bin/ap`。如果 dashboard 沒有啟動，請執行 `podman machine start` 或開啟 Docker Desktop，再啟動新的 session。
 
-**只看得到約 30 天的資料。** 這是 `cleanupPeriodDays` 的預設值，見上一節。
+**我只能看到大約 30 天的資料。** 這是 `cleanupPeriodDays` 的預設值；請參考前一節。
 
-**主對話的 `sleep` 輪詢被擋下。** 這是設計：前景輪詢每次都是一次 API 呼叫、重讀整份 context。請改用 `run_in_background`。5 秒以內的 `sleep`、背景指令與 subagent 不受影響。
+**主要對話中的 `sleep` 輪詢被擋下。** 這是預期行為：每次前景輪詢都會呼叫 API，並重讀整份 context。請改用 `run_in_background`。5 秒或更短的 `sleep`、背景指令和 subagent 不受影響。
 
-**想檢查整個 Claude Code 環境。** `/agent-perform:doctor` 會唯讀檢查 settings、CLAUDE.md、rules、skills、hooks、subagents、permissions，列出可以改的項目。
+**我想檢查整套 Claude Code 設定。** `/agent-perform:doctor` 會唯讀檢查設定、CLAUDE.md、rules、skills、hooks、subagent 和 permissions，並列出可以調整的項目。
+
+**為什麼 dashboard 第一次啟動要等一段時間？** 因為它會下載約 800 MB 的映像檔。你可以先執行 `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.8`（使用 Docker 時改用 `docker pull`）。
+
+**如果沒有安裝 Podman 或 Docker 怎麼辦？** 請安裝並啟動其中一種，再啟動新的 Claude Code session。
+
+**為什麼 Optimize 頁面的 Run 按鈕不能用？** 這些按鈕需要 token。請在 Mac 上執行 `claude setup-token`，並依照「安裝」的選擇性步驟設定。
 
 ## 需求
 
-- Apple Silicon Mac（darwin/arm64）。`bin/ap` 只編了這個平台，其他平台上 poll gate、Claude Mod 與 context 讀數都會停用。
-- 不需要 python3、venv 或 torch。
-- 埠號 8787（儀表板）。
+- Claude Code，以及已安裝並啟動的 Docker Desktop 或 Podman。如果兩者都有安裝，plugin 會使用 Podman。
+- Apple Silicon 的 Mac（darwin/arm64）；`bin/ap` 僅支援這個平台。
+- Port 8787 必須可用。
 
 ## 進階
 

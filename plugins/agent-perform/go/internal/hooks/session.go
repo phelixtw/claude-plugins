@@ -80,6 +80,10 @@ const lockStale = 6 * time.Hour
 // Nudge reminds the user (systemMessage) and the agent (additionalContext)
 // to run /agent-perform:setup until it has passed once.
 func Nudge() int {
+	if Engine() == "" { // the dashboard has no host fallback, so say what to install every time
+		common.Say(py.Dumps(ojson.NewObject().Set("systemMessage", NoEngineMessage)))
+		return 0
+	}
 	if _, err := os.Stat(claudeFile("agent-perform-setup-done")); err == nil {
 		return 0
 	}
@@ -91,25 +95,44 @@ func Nudge() int {
 }
 
 // EnsureDashboard strips text older versions left behind, then makes sure the
-// localhost:8787 dashboard from this plugin version is up; one from another
-// version (or the old Python one) is replaced, a current one makes this a no-op.
+// localhost:8787 dashboard container of this plugin version is up: a container of
+// another version, or a dashboard an older plugin ran on the host, is replaced, and
+// a current one makes this a no-op. The dashboard never runs on the host.
 func EnsureDashboard() int {
+	if os.Getenv("CLAUDE_AP_CHILD") != "" { // started by a dashboard, which must not replace itself
+		return 0
+	}
 	ScrubAll(filepath.Join(common.Home(), ".claude"))
+	managed := fileExists(ContainerOnlyFile())
 	client := http.Client{Timeout: 2 * time.Second}
 	if resp, err := client.Get(DashURL + "/health"); err == nil {
 		resp.Body.Close()
-		if resp.Header.Get("X-AP-Root") == common.PluginRoot() {
-			return 0
+		if resp.Header.Get("X-AP-Container") != "" {
+			// A machine's own deploy decides the version there, so any running version is kept.
+			if _, want := dashImage(common.Version); managed || resp.Header.Get("X-AP-Version") == want {
+				return 0
+			}
+		} else {
+			// A dashboard an older plugin ran on the host. Never kill a container's listener: it is
+			// the engine's port forwarder.
+			killListener(8787)
+			time.Sleep(time.Second)
 		}
-		killListener(8787)
-		time.Sleep(time.Second)
 	}
-	exe, err := os.Executable()
-	if err != nil {
+	// On a machine marked container-only (its own deploy tooling writes the mark), the dashboard's LaunchAgent
+	// brings the container back and deploys pick its version.
+	if managed {
 		return 0
 	}
-	detach("", claudeFile("agent-perform-dashboard.log"), exe, "dashboard", "--serve", "8787")
+	if engine := Engine(); engine != "" {
+		startDashContainer(engine)
+	}
 	return 0
+}
+
+// ContainerOnlyFile marks a machine whose plugins run only from their Podman images.
+func ContainerOnlyFile() string {
+	return filepath.Join(common.Home(), ".config", "podman-plugins", "container-only")
 }
 
 func killListener(port int) {

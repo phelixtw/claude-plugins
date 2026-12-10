@@ -4,7 +4,7 @@
     "name": "Phelix Chen"
   },
   "metadata": {
-    "description": "Phelix Chen's Claude Code plugins",
+    "description": "Phelix Chen's Claude Code plugins, with report tools and dashboard running in Docker or Podman containers.",
     "version": "1.0.0",
     "pluginRoot": "./plugins"
   },
@@ -12,8 +12,8 @@
     {
       "name": "agent-perform",
       "source": "./plugins/agent-perform",
-      "description": "A Claude Mod above the Claude Code prompt that keeps your context spending in check and builds good habits: live context use, a Cache countdown, this turn's context growth, quota use, warning colours past thresholds, and one-click /clear, /compact and /recap once context passes 30%. Comes with a large local dashboard at localhost:8787 that drills into every conversation and turn to find where tokens were spent abnormally.",
-      "version": "2.0.3",
+      "description": "A Claude Mod above the Claude Code prompt that tracks live context use, Cache time remaining, this turn's context growth and quota use. It shows warning colours past thresholds and offers one-click `/clear`, `/compact` and `/recap` above 30%. Its local dashboard at `localhost:8787` helps find abnormal token use by conversation and turn. Dashboard image: `ghcr.io/phelixtw/agent-perform-dashboard:<plugin version>`.",
+      "version": "2.1.8",
       "keywords": [
         "agent-perform",
         "claude-mod",
@@ -26,8 +26,8 @@
     {
       "name": "archify-review",
       "source": "./plugins/archify-review",
-      "description": "Code review for a commit or a Jira ticket's commits as an explorable standalone HTML report: an architecture diagram of the change, net diffs per flow with each changed function's test coverage and Given/When/Then cases, reviewed checkboxes, Code Review / Security / Code Smell TODOs with copyable AI prompts, and copyable reference links. Based on the open-source archify.",
-      "version": "2.9.1",
+      "description": "Code review for a commit or a Jira ticket's commits as an explorable standalone HTML report: an architecture diagram of the change, net diffs per flow with each changed function's test coverage and Given/When/Then cases, reviewed checkboxes, Code Review / Security / Code Smell TODOs with copyable AI prompts, and copyable reference links. Based on the open-source archify. The report tools run in a Docker/Podman container: ghcr.io/phelixtw/archify-review:<plugin version>.",
+      "version": "2.10.0",
       "keywords": [
         "code-review",
         "architecture",

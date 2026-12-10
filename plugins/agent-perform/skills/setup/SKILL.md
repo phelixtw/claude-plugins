@@ -12,8 +12,11 @@ license: MIT
 
 Run these checks and report each as ✅ / ❌ in one line:
 
-1. Dashboard: `curl -s -m 2 localhost:8787/health`
-2. bin/ap: `"$ROOT/bin/ap" --version` where
+1. Container engine: `command -v podman || command -v docker` (also look in /opt/homebrew/bin,
+   /usr/local/bin and /Applications/Docker.app/Contents/Resources/bin). The dashboard runs only in a
+   container; without Podman or Docker it never starts.
+2. Dashboard: `curl -s -m 2 -D - -o /dev/null localhost:8787/health` answers with `X-AP-Container: 1`.
+3. bin/ap: `"$ROOT/bin/ap" --version` where
    `ROOT=$(ls -d ~/.claude/plugins/cache/*/agent-perform/*/ | sort -V | tail -1)`.
    The per-call hooks (poll gate, Claude Mod/statusline, `/context` probe) run as
    `bin/ap`, a Go binary that ships prebuilt in the plugin for Apple Silicon
@@ -60,24 +63,18 @@ the plugin.
 
 ## Dashboard not showing anything at localhost:8787
 
-Check it's actually running:
+The dashboard runs from the image `ghcr.io/phelixtw/agent-perform-dashboard:<plugin version>`
+(linux/arm64), in a container named `agent-perform-dashboard`. The `SessionStart` hook
+(`bin/ap session-start dashboard`) starts it under Podman (preferred) or Docker, pulling the image on
+the first run, and replaces a container of another version. Check, in order:
 
-```bash
-curl -s localhost:8787/health
-```
+1. No Podman or Docker: install one (`brew install podman`, then `podman machine init` and
+   `podman machine start`; or Docker Desktop) and start a new session.
+2. The engine is stopped: `podman machine start`, or open Docker Desktop, then start a new session.
+3. The container failed: `tail -50 ~/.claude/agent-perform-dashboard.log` (the pull and the start) and
+   `podman logs agent-perform-dashboard` (or `docker logs ...`).
 
-If that fails, the `SessionStart` hook (`bin/ap session-start dashboard`) should have
-started it — check its log:
-
-```bash
-tail -50 ~/.claude/agent-perform-dashboard.log
-```
-
-and start it by hand if needed:
-
-```bash
-"<plugin path>/bin/ap" dashboard --serve 8787 &
-```
+Never run `bin/ap dashboard --serve` on the host: the dashboard is container-only.
 
 A brand-new install starts with an empty dashboard — it fills in as you work
 (each turn, each subagent dispatch).

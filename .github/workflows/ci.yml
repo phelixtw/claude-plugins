@@ -1,5 +1,9 @@
 # One pipeline for every plugin in this marketplace: Test, Build, Security-Scan.
-# There is no Deploy job: users install straight from main, so merging is the release.
+# Both plugins run in containers. Image jobs build each image on GitHub's free runners for every platform it
+# supports (archify-review: linux/arm64 and linux/amd64; agent-perform's dashboard: linux/arm64, as the plugin
+# itself is Apple Silicon only), scan it with Trivy, and on main push it to ghcr.io; Publish then joins the
+# platforms under the plugin version. There is no Deploy job: users install straight from main, and the
+# plugin starts the image of its own version. This public repo never uses a self-hosted runner.
 # The ruleset on main requires all three jobs to pass before a pull request can merge.
 name: CI
 
@@ -30,6 +34,7 @@ jobs:
     timeout-minutes: 60
     env:
       ARCHIFY_CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+      ARCHIFY_NO_CONTAINER: "1" # the tests run this checkout's tools on the runner
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -119,3 +124,69 @@ jobs:
             echo "::endgroup::"
           done
           exit "$failed"
+
+  image:
+    name: Image ${{ matrix.app }} (${{ matrix.arch }})
+    needs: test
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { app: agent-perform, image: agent-perform-dashboard, arch: arm64, runner: ubuntu-24.04-arm }
+          - { app: archify-review, image: archify-review, arch: arm64, runner: ubuntu-24.04-arm }
+          - { app: archify-review, image: archify-review, arch: amd64, runner: ubuntu-24.04 }
+    env:
+      TRIVY_IMAGE: docker.io/aquasec/trivy:0.69.1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build
+        run: |
+          version="$(jq -r .version "plugins/${{ matrix.app }}/.claude-plugin/plugin.json")"
+          ref="ghcr.io/${GITHUB_REPOSITORY_OWNER}/${{ matrix.image }}:${version}-${{ matrix.arch }}"
+          docker build -f "plugins/${{ matrix.app }}/container/Dockerfile" \
+            --label "${{ matrix.app }}.version=${version}" \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.version=${version}" \
+            -t "$ref" "plugins/${{ matrix.app }}"
+          echo "REF=$ref" >> "$GITHUB_ENV"
+      - name: Security-Scan (fixable HIGH or CRITICAL vulnerabilities, Trivy)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --quiet \
+            --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --format table "$REF"
+      - name: Push to ghcr.io
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$REF"
+
+  publish:
+    name: Publish images
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [image, build, security-scan]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Join the platforms under the plugin version
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          publish() {
+            local app="$1" image="$2" version base arch refs=()
+            shift 2
+            version="$(jq -r .version "plugins/$app/.claude-plugin/plugin.json")"
+            base="ghcr.io/${GITHUB_REPOSITORY_OWNER}/$image"
+            for arch in "$@"; do refs+=("$base:$version-$arch"); done
+            docker buildx imagetools create -t "$base:$version" -t "$base:latest" "${refs[@]}"
+            docker buildx imagetools inspect "$base:$version"
+          }
+          publish agent-perform agent-perform-dashboard arm64
+          publish archify-review archify-review arm64 amd64
+

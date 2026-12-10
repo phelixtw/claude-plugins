@@ -8,34 +8,41 @@ It also comes with a large dashboard at `localhost:8787` that lets you drill int
 
 ![The Claude Mod above the prompt](readme-assets/08-mod.gif)
 
-## Install in four steps
+## Install
 
-1. Add the marketplace:
+1. Install and start Docker Desktop or Podman. If both are installed, the plugin uses Podman.
+2. Add the marketplace:
 
    ```
    /plugin marketplace add phelixtw/claude-plugins
    ```
 
-2. Install the plugin:
+3. Install the plugin:
 
    ```
    /plugin install agent-perform@phelix-plugins
    ```
 
-3. Start a new session and run:
+4. Start a new session. The SessionStart hook starts the `agent-perform-dashboard` container and pulls the installed plugin version's image if needed. The dashboard is available at `http://localhost:8787`.
+5. Run `/agent-perform:setup`. It checks the engine, dashboard and `bin/ap`. You can also open `http://localhost:8787` in your browser.
+   - If you want the Optimize page's Run buttons, run `claude setup-token` on your Mac, then create `~/.config/agent-perform/container.env` with one line, `CLAUDE_CODE_OAUTH_TOKEN=<the token>`, and run `chmod 600 ~/.config/agent-perform/container.env`. Restart the dashboard by running `podman rm -f agent-perform-dashboard` and starting a new session. Use `docker rm -f agent-perform-dashboard` if you use Docker.
 
-   ```
-   /agent-perform:setup
-   ```
+**The UI is in Traditional Chinese.** All text in the Mod and dashboard is Traditional Chinese.
 
-   Setup checks the dashboard and `bin/ap`. It does not download any models.
+**Apple Silicon macOS only.** `bin/ap` is built for darwin/arm64 only.
 
-4. From the next session on, the Claude Mod appears above the prompt. Open the dashboard in your browser at `http://localhost:8787`.
+## Update and roll back
 
-Before you install, note two things:
+To update, run these commands in Claude Code, then start a new session:
 
-- **The UI is in Traditional Chinese.** All text in the Mod and the dashboard is Traditional Chinese. This README gives an English gloss for each label the first time it appears.
-- **Apple Silicon macOS only.** `bin/ap` is prebuilt for darwin/arm64 only. On any other platform the poll gate, the Claude Mod and the context readings are turned off. See [Requirements](#requirements).
+```
+/plugin marketplace update phelix-plugins
+/plugin update agent-perform@phelix-plugins
+```
+
+At session start, the plugin replaces the dashboard container with the installed plugin version's image. Remove old images after you are happy with the update with `podman image prune` or `docker image prune -a`.
+
+To roll back the dashboard without downgrading the plugin, write the previous image tag to `~/.config/agent-perform/image`, remove the container with `podman rm -f agent-perform-dashboard` (or `docker rm -f agent-perform-dashboard`), then start a new session. Delete the file to follow the plugin version again. Version 2.1.8 is the first container version, so an older container tag may not exist yet. See [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard).
 
 ## The Claude Mod: live numbers above the prompt
 
@@ -108,7 +115,7 @@ The footer lists setup changes detected automatically from transcripts (which li
 
 ## Where the data comes from and where it lives
 
-- Everything runs locally. The dashboard (`localhost:8787`) listens only on `127.0.0.1`, and the plugin never sends conversations off your machine.
+- The dashboard runs in a local container and listens only on `127.0.0.1`. It can see `~/.claude` (read/write), `~/Gits` if it exists, `~/.gitconfig` (read-only), and folders outside `~/.claude` that symlinks in `~/.claude` point to (read-only).
 - There is exactly one outbound connection, and it carries no conversation content: once a day it fetches model prices from Anthropic's official docs (retrying hourly on failure).
 - Pressing the button on the 優化 (Optimize) page runs `claude -p`, which uses your subscription quota. After a settings change, the Stop hook runs `claude -p "/context"` once to record the size of each context category.
 - The dashboard reads Claude Code's own transcripts: `~/.claude/projects/<working directory>/<session id>.jsonl` and the files under `subagents/`. The plugin does not keep its own copy of full conversations.
@@ -118,7 +125,7 @@ The footer lists setup changes detected automatically from transcripts (which li
 
 ## FAQ
 
-**`http://localhost:8787` won't open, or the Claude Mod doesn't show.** Run `/agent-perform:setup`; it checks the dashboard and `bin/ap`.
+**`http://localhost:8787` won't open, or the Claude Mod doesn't show.** Run `/agent-perform:setup`; it checks the engine, dashboard and `bin/ap`. If the dashboard does not start, start Podman with `podman machine start` or open Docker Desktop, then start a new session.
 
 **I can only see about 30 days of data.** That is the default `cleanupPeriodDays`; see the previous section.
 
@@ -126,11 +133,17 @@ The footer lists setup changes detected automatically from transcripts (which li
 
 **I want to check my whole Claude Code setup.** `/agent-perform:doctor` does a read-only check of settings, CLAUDE.md, rules, skills, hooks, subagents and permissions, and lists what you could change.
 
+**Why does the dashboard take a while to start the first time?** It downloads an image of about 800 MB. You can pull it ahead of time with `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.8` (or use `docker pull`).
+
+**What if neither Podman nor Docker is installed?** Install one, start it, then start a new Claude Code session.
+
+**Why don't the Optimize page's Run buttons work?** They need a token. Run `claude setup-token` on your Mac and follow the optional setup step under Install.
+
 ## Requirements
 
-- An Apple Silicon Mac (darwin/arm64). `bin/ap` is built for this platform only; on any other platform the poll gate, the Claude Mod and the context readings are turned off.
-- No python3, venv or torch needed.
-- Port 8787 (dashboard).
+- Claude Code and Docker Desktop or Podman, installed and running. If both are installed, the plugin uses Podman.
+- An Apple Silicon Mac (darwin/arm64); `bin/ap` is built for this platform only.
+- Port 8787 must be free.
 
 ## Advanced
 

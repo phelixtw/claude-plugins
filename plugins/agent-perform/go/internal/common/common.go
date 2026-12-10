@@ -28,6 +28,9 @@ func Epoch(t time.Time) float64 { return float64(t.UnixNano()) / 1e9 }
 
 func Home() string { return os.Getenv("HOME") }
 
+// Version is the plugin version bin/ap was built for; main sets it.
+var Version = "dev"
+
 // Join is Rust's Path::join for a relative part: no cleaning of the base.
 func Join(base string, parts ...string) string {
 	for _, p := range parts {

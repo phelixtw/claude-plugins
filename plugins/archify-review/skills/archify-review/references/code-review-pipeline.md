@@ -59,19 +59,22 @@ Use `bin/review-kit` for hunks, diffs, `tests` line numbers and commit-version c
 
 ### Prerequisites
 
-- `git` must be on PATH, and the target repo must be a normal git checkout.
-- `bin/review-kit` is a launcher script. It runs the prebuilt binary for this machine
-  (darwin-arm64, darwin-amd64, linux-amd64, linux-arm64). On any other platform it builds
-  `tools/review-kit` with Go on the fly, so install Go (https://go.dev/dl/) there.
-  Windows has no prebuilt binary; use WSL or Git Bash with Go installed.
+- Podman or Docker, installed and running. `bin/archify` and `bin/review-kit` are launchers that run
+  the tools in the archify-review container: the image a machine deployed itself
+  (`localhost/archify-review:current`), else `ghcr.io/phelixtw/archify-review:<plugin version>`, which the
+  first run pulls (linux/arm64 and linux/amd64). The image carries git, review-kit, code-review-graph
+  2.4.x and headless Chromium for `visual-check`, so none of them is installed on the host. `$HOME`,
+  `TMPDIR` and a working directory outside `$HOME` are mounted at their own paths, so keep the repo and
+  every output under one of them. Without Podman or Docker, or with the engine stopped, the launchers exit 1
+  and say what to install or start.
+- The target repo must be a normal git checkout.
 - `review-kit hunks` rejects merge commits (exit 1). Pass the non-merge commits the merge
   contains instead.
 - `review-kit hunks` ignores the user's git diff settings (`core.quotepath`, `diff.noprefix`,
   `diff.mnemonicPrefix`); non-ASCII file names are reported as-is.
 - Known limitation: `review-kit caller --symbol` never matches a symbol that starts with a
   non-word character (for example `.foo`); pass the bare identifier (`foo`).
-- `visual-check` needs Chrome or Chromium; set `ARCHIFY_CHROME` to its executable path when it is not found automatically.
-- code-review-graph 2.4.x (tirth8205/code-review-graph, MIT) must be on PATH: `uv tool install code-review-graph`, checked with `code-review-graph --version` and by `node bin/archify.mjs doctor`. Install only the CLI. Never run its `install` or `init` subcommand: they rewrite the target repo's `.mcp.json`, `.claude/`, `CLAUDE.md` and git hooks. `review-kit risk` runs only `build`, `detect-changes` and `impact`, analyses the current working tree of the repo (no checkout), and keeps the graph in `CRG_DATA_DIR`, by default `~/archify-review/crg/<repo>-<hash>/`, never in the repo.
+- code-review-graph: never run its `install` or `init` subcommand: they rewrite the target repo's `.mcp.json`, `.claude/`, `CLAUDE.md` and git hooks. `review-kit risk` runs only `build`, `detect-changes` and `impact`, analyses the current working tree of the repo (no checkout), and keeps the graph in `CRG_DATA_DIR`, by default `~/archify-review/crg/<repo>-<hash>/`, never in the repo.
 
 ### Commands
 
@@ -152,7 +155,7 @@ One more agent writes `briefs.json` with `code.brief` (`role`, `task`, up to 6 `
 
 ## Stage 4 (review)
 
-1. Mechanical (main agent): `node bin/archify.mjs review-check arch-review.json --repo <repo> --json`.
+1. Mechanical (main agent): `bin/archify review-check arch-review.json --repo <repo> --json`.
 2. Semantic checklist (one sub-agent that reads `arch-review.json`, `hunks.json` and `callers.json` and writes only `findings.json`):
    - Do the test statuses, `by` tests and Given / When / Then match the test code, and does each `why` state a behaviour the code, comments, commit message or tests show?
    - Do caller claims agree with `callers.json`?
@@ -200,10 +203,10 @@ Group findings by connection; one agent per group, writing only its own part fil
 
 ## Stage 6 (main agent)
 
-Run `node bin/archify.mjs deliver architecture work/arch-review.json ~/archify-review/review.html --quality showcase --report <TICKET> --json` (a feature report: `--report <ID>`). It writes `reports/<TICKET>.js` and (when it changed) the viewer; the page is `~/archify-review/review.html?report=<TICKET>`. Then `visual-check` is required, not optional: run it once after a successful deliver and print only `status` and `diagnostics` (the full receipt stays in the sidecar). The diagram is not finished until it has run; report its status in the final reply, and if it cannot run, say so and why.
+Run `bin/archify deliver architecture work/arch-review.json ~/archify-review/review.html --quality showcase --report <TICKET> --json` (a feature report: `--report <ID>`). It writes `reports/<TICKET>.js` and (when it changed) the viewer; the page is `~/archify-review/review.html?report=<TICKET>`. Then `visual-check` is required, not optional: run it once after a successful deliver and print only `status` and `diagnostics` (the full receipt stays in the sidecar). The diagram is not finished until it has run; report its status in the final reply, and if it cannot run, say so and why.
 
 ```
-node bin/archify.mjs visual-check ~/archify-review/review.html --report <TICKET> --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0));console.log(d.status,JSON.stringify(d.diagnostics))'
+bin/archify visual-check ~/archify-review/review.html --report <TICKET> --json | node -e 'const d=JSON.parse(require("fs").readFileSync(0));console.log(d.status,JSON.stringify(d.diagnostics))'
 ```
 
 Never run `bin/visual-check.mjs` directly: it is a library with no entry point.

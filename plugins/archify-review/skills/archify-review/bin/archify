@@ -1,0 +1,7 @@
+#!/bin/sh
+# archify launcher: runs bin/archify.mjs in the archify-review container (Podman or Docker);
+# ARCHIFY_NO_CONTAINER=1, the tests' switch, runs it on the host.
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/container.sh"
+if container_ok; then container_run archify "$@"; fi
+exec node "$here/archify.mjs" "$@"

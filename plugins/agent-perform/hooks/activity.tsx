@@ -660,6 +660,9 @@ type Style = Record<string, unknown> | null
 // A finished row's time is green when it worked, red when it failed, errored, was refused or cut off.
 const TONE: Record<Outcome, Style> = { ok: { color: 'success' }, error: { color: 'error' }, denied: { color: 'error' }, interrupted: { color: 'error' } }
 const toneOf = (r: Row): Style => (r.outcome ? TONE[r.outcome] : null)
+// The pane paints its own ground from Claude Code's theme, so its text takes the theme's colour too:
+// the terminal's default foreground can match that ground (a dark theme in a light terminal) and vanish.
+const PANE_TEXT: Style = { color: 'text' }
 
 function durOf(r: Row): Shown {
   if (r.state === 'drafting') return { text: '撰寫中', style: { dimColor: true } }
@@ -739,7 +742,7 @@ export function drawHistory($: EngineInterface, log: Activity, d: HistoryInput):
   const rest = Math.max(8, Math.min(SUBJECT_MAX, d.columns - fixed))
   const line = (r: Row) => cols.map((c, i) => {
     const text = (i ? ' ' : '') + pad(c.cell(r, subjectOf(r, d.cwd)), c.width === 'rest' ? rest : c.width, c.isEnd)
-    return styled({ text, style: c.tone?.(r) ?? null })
+    return styled({ text, style: c.tone?.(r) ?? PANE_TEXT })
   })
   const bottom = hist.rows[hist.rows.length - 1]?.seq
   return (

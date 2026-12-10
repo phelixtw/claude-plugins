@@ -37,6 +37,7 @@ import (
 var version = "dev"
 
 func main() {
+	common.Version = version
 	signal.Ignore(syscall.SIGPIPE) // a closed stdout (statusline piped to head) is not an error
 	os.Exit(run(os.Args[1:], os.Stdin))
 }

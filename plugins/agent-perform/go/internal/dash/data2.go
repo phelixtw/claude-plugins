@@ -180,7 +180,7 @@ func born(path string) float64 {
 	if err != nil {
 		return 0
 	}
-	return birthTime(st)
+	return birthTime(path, st)
 }
 
 // dropCopiedTurns: a continued session's transcript starts with the earlier

@@ -15,11 +15,26 @@ import (
 	"agentperform/internal/ojson"
 )
 
+// fakeEngine stands in for podman: it records its arguments, one call per line.
+func fakeEngine(t *testing.T) (calls string) {
+	t.Helper()
+	dir := t.TempDir()
+	calls = filepath.Join(dir, "calls")
+	eng := filepath.Join(dir, "podman")
+	os.WriteFile(eng, []byte("#!/bin/sh\necho \"$*\" >> "+calls+"\n"), 0o755)
+	old := Engine
+	Engine = func() string { return eng }
+	t.Cleanup(func() { Engine = old })
+	return calls
+}
+
 func TestEnsureDashboardLeavesCurrentOneAlone(t *testing.T) {
 	home := tempHome(t)
+	fakeEngine(t)
 	t.Setenv("AP_PLUGIN_ROOT", "/plugin/root")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("X-AP-Root", common.PluginRoot())
+		w.Header().Set("X-AP-Container", "1")
+		w.Header().Set("X-AP-Version", common.Version)
 	}))
 	defer srv.Close()
 	old := DashURL
@@ -30,6 +45,24 @@ func TestEnsureDashboardLeavesCurrentOneAlone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, ".claude", "agent-perform-dashboard.log")); err == nil {
 		t.Error("a current dashboard must not be relaunched")
+	}
+}
+
+func TestEnsureDashboardSkipsOptimizeChild(t *testing.T) {
+	home := tempHome(t)
+	t.Setenv("CLAUDE_AP_CHILD", "1")
+	hit := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { hit = true }))
+	defer srv.Close()
+	old := DashURL
+	DashURL = srv.URL
+	t.Cleanup(func() { DashURL = old })
+	EnsureDashboard()
+	if hit {
+		t.Error("the optimize page's claude -p child must not probe or replace the dashboard")
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "agent-perform-dashboard.log")); err == nil {
+		t.Error("the optimize page's claude -p child must not launch a dashboard")
 	}
 }
 
@@ -89,4 +122,128 @@ func TestAppendLog(t *testing.T) {
 		t.Errorf("log = %q", b)
 	}
 	appendLog(filepath.Join(t.TempDir(), "no", "dir", "l.log"), "x") // unwritable: silently dropped
+}
+
+func TestEnsureDashboardLeavesManagedContainerAlone(t *testing.T) {
+	home := tempHome(t)
+	fakeEngine(t)
+	os.MkdirAll(filepath.Dir(ContainerOnlyFile()), 0o755)
+	os.WriteFile(ContainerOnlyFile(), nil, 0o644)
+	t.Setenv("AP_PLUGIN_ROOT", "/plugin/root")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-AP-Root", "/opt/agent-perform")
+		w.Header().Set("X-AP-Container", "1")
+	}))
+	defer srv.Close()
+	old := DashURL
+	DashURL = srv.URL
+	t.Cleanup(func() { DashURL = old })
+	if EnsureDashboard() != 0 {
+		t.Fatal("must return 0")
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "agent-perform-dashboard.log")); err == nil {
+		t.Error("on a container-only machine a running container of any version stays: its deploys pick the version")
+	}
+}
+
+func TestEnsureDashboardContainerOnlyStartsNothing(t *testing.T) {
+	home := tempHome(t)
+	t.Setenv("AP_PLUGIN_ROOT", "/plugin/root")
+	os.MkdirAll(filepath.Dir(ContainerOnlyFile()), 0o755)
+	os.WriteFile(ContainerOnlyFile(), nil, 0o644)
+	old := DashURL
+	DashURL = "http://127.0.0.1:1" // nothing answers: the container is down
+	t.Cleanup(func() { DashURL = old })
+	if EnsureDashboard() != 0 {
+		t.Fatal("must return 0")
+	}
+	if _, err := os.Stat(filepath.Join(home, ".claude", "agent-perform-dashboard.log")); err == nil {
+		t.Error("a container-only machine must not start the dashboard on the host")
+	}
+}
+
+func TestEnsureDashboardReplacesOtherVersionContainer(t *testing.T) {
+	home := tempHome(t)
+	calls := fakeEngine(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-AP-Container", "1")
+		w.Header().Set("X-AP-Version", "0.0.1")
+	}))
+	defer srv.Close()
+	old := DashURL
+	DashURL = srv.URL
+	t.Cleanup(func() { DashURL = old })
+	EnsureDashboard()
+	var got string
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if b, err := os.ReadFile(calls); err == nil && strings.Count(string(b), "\n") >= 2 {
+			got = string(b)
+			break
+		}
+	}
+	if !strings.Contains(got, "rm -f agent-perform-dashboard") || !strings.Contains(got, "run -d --name agent-perform-dashboard") ||
+		!strings.Contains(got, DashImage+":"+common.Version) {
+		t.Errorf("the container of another version is not replaced by this version's; engine calls:\n%s", got)
+	}
+	if !strings.Contains(got, "-v "+filepath.Join(home, ".claude")+":"+filepath.Join(home, ".claude")) {
+		t.Errorf("~/.claude is not mounted at its own path:\n%s", got)
+	}
+}
+
+func TestNudgeNamesAnEngineToInstall(t *testing.T) {
+	tempHome(t)
+	old := Engine
+	Engine = func() string { return "" }
+	t.Cleanup(func() { Engine = old })
+	out := captureStdout(t, func() { Nudge() })
+	if !strings.Contains(out, "Podman") || !strings.Contains(out, "Docker Desktop") {
+		t.Errorf("without Podman or Docker the user is not told what to install:\n%s", out)
+	}
+}
+
+func TestDashRunArgsMountsLinkedSkills(t *testing.T) {
+	home := t.TempDir()
+	shared := filepath.Join(home, ".config", "skillshare", "skills", "grill")
+	os.MkdirAll(shared, 0o755)
+	os.MkdirAll(filepath.Join(home, ".claude", "skills"), 0o755)
+	os.Symlink(shared, filepath.Join(home, ".claude", "skills", "grill"))
+	args := strings.Join(dashRunArgs(home, DashImage+":9.9.9", "Asia/Taipei"), " ")
+	d := filepath.Join(home, ".config", "skillshare", "skills")
+	for _, want := range []string{"-p 127.0.0.1:8787:8787", "-v " + d + ":" + d + ":ro", DashImage + ":9.9.9 8787", "TZ=Asia/Taipei"} {
+		if !strings.Contains(args, want) {
+			t.Errorf("run args lack %q:\n%s", want, args)
+		}
+	}
+}
+
+func TestPinnedImageRollsBack(t *testing.T) {
+	tempHome(t)
+	calls := fakeEngine(t)
+	os.MkdirAll(filepath.Dir(PinFile()), 0o755)
+	os.WriteFile(PinFile(), []byte(DashImage+":2.1.7\n"), 0o644)
+	pinned := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-AP-Container", "1")
+		w.Header().Set("X-AP-Version", "2.1.7")
+	}))
+	defer pinned.Close()
+	old := DashURL
+	DashURL = pinned.URL
+	t.Cleanup(func() { DashURL = old })
+	EnsureDashboard()
+	time.Sleep(300 * time.Millisecond)
+	if b, _ := os.ReadFile(calls); len(b) > 0 {
+		t.Errorf("the pinned version is running, yet the engine was called:\n%s", b)
+	}
+	DashURL = "http://127.0.0.1:1"
+	EnsureDashboard()
+	var got string
+	for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		if b, err := os.ReadFile(calls); err == nil && strings.Contains(string(b), "run -d") {
+			got = string(b)
+			break
+		}
+	}
+	if !strings.Contains(got, DashImage+":2.1.7 8787") {
+		t.Errorf("a stopped dashboard does not come back as the pinned image:\n%s", got)
+	}
 }

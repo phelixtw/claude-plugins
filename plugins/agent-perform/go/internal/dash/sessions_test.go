@@ -51,9 +51,11 @@ func writeRows(t testing.TB, path string, rows ...any) string {
 func testHome(t testing.TB) string {
 	t.Helper()
 	h := t.TempDir()
-	t.Cleanup(func() { settle(t) }) // runs before the TempDir removal
 	os.MkdirAll(filepath.Join(h, ".claude", "projects"), 0o755)
 	t.Setenv("HOME", h)
+	// Registered after Setenv so it runs before HOME is restored: background
+	// work still writing would otherwise land in the real home.
+	t.Cleanup(func() { settle(t) })
 	resetGlobals := func() {
 		baseVal = nil
 		probeMu.Lock()
@@ -329,8 +331,8 @@ func TestOptimizePage(t *testing.T) {
 	testHome(t)
 	html := OptimizeView()
 	mustHave(t, html, `<h1 class="view">優化</h1>`)
-	mustHave(t, html, `<button class="audit-run">`)
-	mustNot(t, html, `<pre class="audit">`) // no report yet
+	mustHave(t, html, `<button data-job="audit">執行健檢</button>`)
+	mustNot(t, html, `class="card fnd"`)
 }
 
 func TestMonthRowCostIncludesDelegation(t *testing.T) {
@@ -362,10 +364,32 @@ func TestRowsFollowTheBlock(t *testing.T) {
 	rep := obj("turns", 3, "flagged", []any{2}, "share", 0.5, "reasons", obj("2", obj("1", "ls")))
 	setHealth(t, s.ID, rep, 3.0)
 	html := SessionView([]*Session{s}, s.ID)
-	mustNot(t, html, `class="warn"`)
 	mustNot(t, html, "判成重複呼叫")
 	setHealth(t, s.ID, rep, 0.15)
-	mustHave(t, SessionView([]*Session{s}, s.ID), `class="warn"`)
+	mustHave(t, SessionView([]*Session{s}, s.ID), "判成重複呼叫")
+}
+
+func TestTurnRowsHeatByTokens(t *testing.T) {
+	few := &Turn{Usage: Usage{In: 1_000}}
+	mid := &Turn{Usage: Usage{In: 1_000}, DTok: 99_000}
+	most := &Turn{Usage: Usage{Cr: 10_000_000}}
+	none := &Turn{}
+	heat := heatScale([]*Turn{few, mid, most, none})
+	if got := heat(few); !strings.Contains(got, "hsl(120 ") {
+		t.Errorf("fewest tokens is green: %q", got)
+	}
+	if got := heat(most); !strings.Contains(got, "hsl(0 ") {
+		t.Errorf("most tokens is red: %q", got)
+	}
+	if got := heat(mid); !strings.Contains(got, "hsl(60 ") {
+		t.Errorf("tokens halfway on the log scale are yellow, with subagent tokens counted: %q", got)
+	}
+	if heat(none) != "" {
+		t.Error("a turn without usage gets no colour")
+	}
+	if got := heatScale([]*Turn{few})(few); !strings.Contains(got, "hsl(120 ") {
+		t.Errorf("a one-turn conversation is green: %q", got)
+	}
 }
 
 func TestDayViewCountsOnlyLaunchesOfThatDay(t *testing.T) {
@@ -593,5 +617,21 @@ func TestRepeatDetailRederivedFromTranscript(t *testing.T) {
 	got := remapRepeats(s, rep)
 	if r := py.Dumps(ojson.Field(got, "reasons")); r != `{"2": {"1": "npm run build"}}` {
 		t.Errorf("reasons %s", r)
+	}
+}
+
+func TestBackgroundWorkSeesTestHome(t *testing.T) {
+	var tmp, seen string
+	t.Run("work outlives the test body", func(t *testing.T) {
+		tmp = testHome(t)
+		busy.Add(1)
+		go func() {
+			defer busy.Add(-1)
+			time.Sleep(50 * time.Millisecond)
+			seen = os.Getenv("HOME")
+		}()
+	})
+	if seen != tmp {
+		t.Errorf("background work ran with HOME=%q after the test, want the test's %q", seen, tmp)
 	}
 }

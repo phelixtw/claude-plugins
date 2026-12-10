@@ -1,0 +1,149 @@
+package hooks
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"agentperform/internal/common"
+)
+
+// DashImage is the dashboard's public image; its tag is the plugin version.
+const DashImage = "ghcr.io/phelixtw/agent-perform-dashboard"
+
+const dashContainer = "agent-perform-dashboard"
+
+// engineDirs are where Podman and Docker Desktop put their CLIs when the hook's PATH lacks them.
+var engineDirs = []string{"/opt/homebrew/bin", "/usr/local/bin", "/Applications/Docker.app/Contents/Resources/bin"}
+
+// Engine is the container CLI the dashboard runs under: podman, else docker; "" when neither is
+// installed. Tests replace it.
+var Engine = findEngine
+
+func findEngine() string {
+	if p, ok := os.LookupEnv("AP_ENGINE"); ok { // tests: a stub, or "" for none
+		return p
+	}
+	for _, name := range []string{"podman", "docker"} {
+		if p, err := exec.LookPath(name); err == nil {
+			return p
+		}
+		for _, d := range engineDirs {
+			p := filepath.Join(d, name)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				return p
+			}
+		}
+	}
+	return ""
+}
+
+// NoEngineMessage tells the user what to install; the dashboard has no host fallback.
+const NoEngineMessage = "agent-perform's dashboard (localhost:8787) runs in a container, and neither Podman nor Docker is installed. " +
+	"Install one, then start a new Claude Code session: Podman (`brew install podman`, then `podman machine init` and `podman machine start`) " +
+	"or Docker Desktop (https://www.docker.com/products/docker-desktop/). The Claude Mod above the prompt works without them."
+
+// PinFile holds an image reference that replaces this version's image: a user rolling back writes the
+// previous version's image there, and removing the file follows the plugin version again.
+func PinFile() string { return filepath.Join(common.Home(), ".config", "agent-perform", "image") }
+
+// dashImage is the image the dashboard runs and the version its /health then reports.
+func dashImage(version string) (ref, want string) {
+	if b, err := os.ReadFile(PinFile()); err == nil {
+		if ref = strings.TrimSpace(string(b)); ref != "" {
+			if i := strings.LastIndex(ref, ":"); i > strings.LastIndex(ref, "/") {
+				return ref, ref[i+1:]
+			}
+			return ref, ""
+		}
+	}
+	return DashImage + ":" + version, version
+}
+
+// dashRunArgs are the arguments of `<engine> run` for the dashboard image ref. Every mounted folder
+// keeps its host path, so the paths the dashboard shows and opens are the host's.
+func dashRunArgs(home, ref, tz string) []string {
+	args := []string{"run", "-d", "--name", dashContainer, "--restart", "unless-stopped",
+		"-p", "127.0.0.1:8787:8787", "-e", "HOME=" + home, "-e", "TZ=" + tz,
+		"-v", filepath.Join(home, ".claude") + ":" + filepath.Join(home, ".claude")}
+	if st, err := os.Stat(filepath.Join(home, "Gits")); err == nil && st.IsDir() { // the optimize page's fixes edit clones there
+		g := filepath.Join(home, "Gits")
+		args = append(args, "-v", g+":"+g)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".gitconfig")); err == nil {
+		g := filepath.Join(home, ".gitconfig")
+		args = append(args, "-v", g+":"+g+":ro")
+	}
+	for _, d := range linkedDirs(home) {
+		args = append(args, "-v", d+":"+d+":ro")
+	}
+	if env := filepath.Join(home, ".config", "agent-perform", "container.env"); fileExists(env) { // CLAUDE_CODE_OAUTH_TOKEN for the optimize page
+		args = append(args, "--env-file", env)
+	}
+	return append(args, ref, "8787")
+}
+
+// linkedDirs are the folders outside ~/.claude that its symlinks point into (skills kept by a
+// skill manager, say); the container sees only what is mounted.
+func linkedDirs(home string) []string {
+	root := filepath.Join(home, ".claude")
+	seen := map[string]bool{}
+	var out []string
+	filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		rel, _ := filepath.Rel(root, p)
+		if d.IsDir() && (rel == "projects" || rel == filepath.Join("plugins", "cache") || strings.Count(rel, string(filepath.Separator)) >= 4) {
+			return filepath.SkipDir
+		}
+		if d.Type()&os.ModeSymlink == 0 {
+			return nil
+		}
+		// The link's own text, not its resolved path: the container reads the same text.
+		target, err := os.Readlink(p)
+		if err != nil {
+			return nil
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(p), target)
+		}
+		dir := filepath.Dir(target)
+		inside := func(base string) bool { return dir == base || strings.HasPrefix(dir, base+string(filepath.Separator)) }
+		if inside(root) || inside(filepath.Join(home, "Gits")) || !inside(home) || seen[dir] {
+			return nil
+		}
+		seen[dir] = true
+		out = append(out, dir)
+		return nil
+	})
+	return out
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+func localTZ() string {
+	if l, err := os.Readlink("/etc/localtime"); err == nil {
+		if _, tz, ok := strings.Cut(l, "zoneinfo/"); ok {
+			return tz
+		}
+	}
+	return "UTC"
+}
+
+// startDashContainer replaces the dashboard container by this version's, in the background: the
+// first run pulls the image.
+func startDashContainer(engine string) {
+	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
+	run := []string{q(engine)}
+	ref, _ := dashImage(common.Version)
+	for _, a := range dashRunArgs(common.Home(), ref, localTZ()) {
+		run = append(run, q(a))
+	}
+	script := q(engine) + " rm -f " + dashContainer + " >/dev/null 2>&1; " + strings.Join(run, " ")
+	detach("", claudeFile("agent-perform-dashboard.log"), "/bin/sh", "-c", script)
+}

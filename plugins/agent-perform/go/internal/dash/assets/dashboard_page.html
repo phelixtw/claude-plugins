@@ -157,7 +157,7 @@ th.sorted[data-dir=desc]::after{content:"\25BC"}
 table.t2 th:not(:first-child),table.t2 td:not(:first-child){width:1px;
 white-space:nowrap}
 td .dim[style]{font-size:var(--fs-small)!important;margin-top:1px}
-tr.warn td:first-child{box-shadow:inset 3px 0 0 var(--warn)}
+tr.heat td:first-child{box-shadow:inset 4px 0 0 var(--heat)}
 tr:target td{background:color-mix(in srgb,var(--accent) 14%,transparent);
 transition:background .4s}
 tr:target{scroll-margin-top:60px}
@@ -556,6 +556,21 @@ td.conv{white-space:normal;min-width:200px;overflow-wrap:anywhere}
 details.nfold li{margin:6px 0}details.nfold .src{font-size:var(--fs-small);color:var(--dim)}
 a.more,details.nfold.more>summary{font-size:13px;margin-top:10px;display:inline-block;color:var(--accent);font-weight:400}
 details.nfold.more{border:0;background:none;padding:0;margin:0}
+/* ---------- /optimize finding cards ---------- */
+.fnd h2 .mono{margin-right:var(--s2)}
+.card>p.tags{margin:0 0 var(--s2)}
+.card>p.where{color:var(--fg);font-size:13px;overflow-wrap:anywhere}
+.fnd .where code{font-family:var(--mono);font-size:var(--fs-small)}
+.fnd blockquote{margin:var(--s2) 0 0;padding:var(--s1) var(--s3);border-left:3px solid var(--line);
+color:var(--fg);font-size:13px;line-height:var(--lh);white-space:pre-wrap;overflow-wrap:anywhere}
+.card>p.why{color:var(--fg)}
+pre.fdiff{font:12px/1.5 var(--mono);background:var(--chip);color:var(--fg);border-radius:var(--r-s);
+padding:var(--s2) var(--s3);margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:480px;overflow:auto}
+pre.fdiff .da{color:var(--ok-fg)}pre.fdiff .dd{color:var(--warn-fg)}pre.fdiff .dh{color:var(--dim)}
+.fnd .fact{display:flex;gap:var(--s2) var(--s3);align-items:center;flex-wrap:wrap;margin-top:var(--s3);font-size:13px}
+.fnd .fact .warnchip{margin:0}
+.fnd .fok{color:var(--ok-fg);font-weight:600}
+.fnd .fbad{color:var(--warn-fg);overflow-wrap:anywhere}
 .copyrow{margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:var(--fs-small);color:var(--dim)}
 .chg{display:flex;gap:12px;padding:8px 0;border-bottom:1px solid var(--grid)}.chg:last-of-type{border:0}.chd{font-weight:600;min-width:44px}.chb{flex:1;min-width:0}
 .chb pre{font:11px/1.5 ui-monospace,Menlo,monospace;background:var(--chip);border-radius:6px;padding:8px 10px;margin:4px 0;white-space:pre-wrap;word-break:break-all}.chb div{margin-top:4px;font-size:var(--fs-small)}
@@ -622,16 +637,38 @@ __BODY__
     };
   });
 })();
-// /optimize: start a prompt-audit run, then reload until it finishes.
 (function(){
-  var b=document.querySelector("button.audit-run");
-  if(!b) return;
-  if(b.dataset.running){ setTimeout(function(){location.reload();},15000); return; }
-  b.onclick=function(){
-    b.disabled=true; b.textContent="健檢中…";
-    fetch("/optimize/run",{method:"POST"}).then(function(){location.reload();})
-      .catch(function(){b.disabled=false; b.textContent="執行健檢";});
-  };
+  if(!document.getElementById("opt")) return;
+  var timer=0, last=document.getElementById("opt").outerHTML;
+  function swap(){
+    return fetch(location.pathname+location.search).then(function(r){return r.text();}).then(function(html){
+      var box=document.getElementById("opt"),
+          nb=new DOMParser().parseFromString(html,"text/html").getElementById("opt");
+      if(!box||!nb||nb.outerHTML===last) return;
+      last=nb.outerHTML;
+      box.querySelectorAll("details[open][id]").forEach(function(d){
+        var n=nb.querySelector("#"+CSS.escape(d.id)); if(n) n.open=true;
+      });
+      box.replaceWith(nb);
+    });
+  }
+  function poll(){
+    clearTimeout(timer);
+    if(document.querySelector("#opt [data-busy]")) timer=setTimeout(function(){swap().then(poll,poll);},4000);
+  }
+  document.addEventListener("click",function(e){
+    var b=e.target.closest&&e.target.closest("#opt button[data-job],#opt button[data-revert]");
+    if(!b||b.disabled) return;
+    var job=b.dataset.job, box=document.getElementById("opt"), audit=Number(box.dataset.audit);
+    b.disabled=true; b.textContent=job?"排隊中":"還原中";
+    fetch("/optimize/run",{method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify(!job?{revert:b.dataset.revert,audit:audit}:job==="audit"?{}:{fix:job,audit:audit})})
+      .then(function(r){return r.json();})
+      .then(function(d){ if(!d.ok){ last=""; alert("無法執行："+d.error); } },
+            function(err){ last=""; alert("無法執行："+err); })
+      .then(swap).then(poll,poll);
+  });
+  poll();
 })();
 // Summary tiles open the detail they summarise, so three stacked cards do
 // not push the turn table below the fold.
