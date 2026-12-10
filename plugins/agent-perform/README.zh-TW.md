@@ -31,18 +31,28 @@ agent-perform 是一個 Claude Code 的 Claude Mod。它顯示在輸入框上方
 
 **僅支援 Apple Silicon 的 macOS。** `bin/ap` 僅支援 darwin/arm64。
 
-## 更新與回復上一版
+## 更新與回復版本
 
-要更新，請在 Claude Code 執行以下指令，然後啟動新的 session：
+請在 Claude Code 執行：
 
 ```
 /plugin marketplace update phelix-plugins
 /plugin update agent-perform@phelix-plugins
 ```
 
-新的 session 開始時，plugin 會以目前安裝版本的映像檔替換 dashboard 容器。確認更新沒問題後，可執行 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
+更新後，請結束所有正在執行的 Claude Code 工作階段，再重新啟動。更新前啟動的工作階段仍使用舊版外掛；使用 `/clear` 或工作階段整理內容時，舊版可能會停止新版儀表板。工作階段啟動時，外掛會以已安裝版本的映像檔取代儀表板容器。確認更新正常後，可用 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
 
-如果不降級 plugin 就要回復 dashboard，請把前一版映像檔 tag 寫入 `~/.config/agent-perform/image`，再執行 `podman rm -f agent-perform-dashboard`（使用 Docker 時改成 `docker rm -f agent-perform-dashboard`）移除容器，然後啟動新的 session。刪除該檔案即可恢復使用 plugin 版本對應的映像檔。2.1.8 是第一個容器版本，因此目前可能還沒有更早的容器 tag。請見[可用的 tag](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)。
+任何能在這台 Mac 上執行 `docker inspect` 或 `podman inspect` 的人，都能看到 `~/.config/agent-perform/container.env` 中的 token。請將檔案權限設為 600。
+
+若要回復儀表板而不降級外掛，請將完整映像檔參照寫入 `~/.config/agent-perform/image`，移除容器，再啟動新工作階段：
+
+```
+mkdir -p ~/.config/agent-perform
+echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/image
+podman rm -f agent-perform-dashboard
+```
+
+此版本僅為範例；實際標籤請見[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)。2.1.8 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。刪除設定檔即可改回使用外掛版本。
 
 ## Claude Mod：輸入框上方的即時數字
 

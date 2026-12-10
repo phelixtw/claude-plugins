@@ -33,16 +33,25 @@
 5. 在 repository 中執行 `/archify-review <commit sha>`。如果尚未下載映像檔，第一次執行時會下載。
 6. 執行 `podman run --rm ghcr.io/phelixtw/archify-review:2.10.0 doctor` 確認安裝成功（或使用 `docker`）；最後應顯示 `Archify is ready.`。
 
-## 更新與回復上一版
+## 更新與回復版本
 
-要更新，請在 Claude Code 執行以下指令：
+請在 Claude Code 執行：
 
 ```
 /plugin marketplace update phelix-plugins
 /plugin update archify-review@phelix-plugins
 ```
 
-下次執行時會使用新映像檔。若要回復上一版但不降級 plugin，請把前一版映像檔 tag 寫入 `~/.config/archify-review/image`，下次執行時就會生效。刪除該檔案即可恢復使用 plugin 版本對應的映像檔。
+下次執行時會使用新版映像檔。確認更新正常後，可用 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
+
+若要回復版本而不降級外掛，請將完整映像檔參照寫入 `~/.config/archify-review/image`；下次執行時生效：
+
+```
+mkdir -p ~/.config/archify-review
+echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
+```
+
+此版本僅為範例；實際標籤請見[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/archify-review)。刪除設定檔即可改回使用外掛版本。
 
 ## 常見問題
 

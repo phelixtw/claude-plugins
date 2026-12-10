@@ -46,7 +46,7 @@
 
 ## 更新
 
-在 Claude Code 執行以下指令，然後啟動新的 session：
+請在 Claude Code 執行以下指令：
 
 ```
 /plugin marketplace update phelix-plugins
@@ -54,14 +54,30 @@
 /plugin update archify-review@phelix-plugins
 ```
 
-agent-perform 會在新 session 開始時，以新 plugin 版本的映像檔替換 dashboard 容器。archify-review 則會在下次執行時使用新映像檔。確認更新沒問題後，可用 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
+更新 agent-perform 後，請結束所有正在執行的 Claude Code 工作階段，再重新啟動。更新前啟動的工作階段仍使用舊版外掛；使用 `/clear` 或工作階段整理內容時，舊版可能會停止新版儀表板。重新啟動工作階段時，agent-perform 會以新版外掛的映像檔取代儀表板容器。archify-review 會在下次執行時使用新版映像檔。
 
-## 回復上一版
+確認更新正常後，可用 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
 
-不降級 plugin，也可以改用前一版容器映像檔：
+## 回復版本
 
-- agent-perform：把映像檔 tag 寫入 `~/.config/agent-perform/image`，再用 `podman rm -f agent-perform-dashboard` 移除執行中的容器，並啟動新的 Claude Code session。刪除該檔案即可恢復使用 plugin 版本對應的映像檔。2.1.8 是第一個容器版本；更早的容器 tag 可能還不存在。請見[可用的 tag](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)。
-- archify-review：把前一版映像檔 tag 寫入 `~/.config/archify-review/image`，下次執行時就會生效。刪除該檔案即可恢復使用 plugin 版本對應的映像檔。
+若要回復 agent-perform 儀表板而不降級外掛，請在 `~/.config/agent-perform/image` 指定完整映像檔參照，移除容器，再啟動新的 Claude Code 工作階段：
+
+```
+mkdir -p ~/.config/agent-perform
+echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/image
+podman rm -f agent-perform-dashboard
+```
+
+此版本僅為範例；請到[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)查看實際標籤。2.1.8 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。
+
+若要回復 archify-review 而不降級外掛，請在 `~/.config/archify-review/image` 指定完整映像檔參照；下次執行時生效：
+
+```
+mkdir -p ~/.config/archify-review
+echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
+```
+
+此版本僅為範例；請到[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/archify-review)查看實際標籤。刪除此映像檔設定檔，即可改回使用外掛版本。
 
 ## agent-perform
 

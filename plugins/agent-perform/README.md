@@ -33,16 +33,26 @@ It also comes with a large dashboard at `localhost:8787` that lets you drill int
 
 ## Update and roll back
 
-To update, run these commands in Claude Code, then start a new session:
+To update, run these commands in Claude Code:
 
 ```
 /plugin marketplace update phelix-plugins
 /plugin update agent-perform@phelix-plugins
 ```
 
-At session start, the plugin replaces the dashboard container with the installed plugin version's image. Remove old images after you are happy with the update with `podman image prune` or `docker image prune -a`.
+After updating, quit every running Claude Code session and start new ones. A session started before the update still runs the old plugin and can stop the new dashboard when you use `/clear` or the session compacts. At session start, the plugin replaces the dashboard container with the installed plugin version's image. Remove old images after you are happy with the update with `podman image prune` or `docker image prune -a`.
 
-To roll back the dashboard without downgrading the plugin, write the previous image tag to `~/.config/agent-perform/image`, remove the container with `podman rm -f agent-perform-dashboard` (or `docker rm -f agent-perform-dashboard`), then start a new session. Delete the file to follow the plugin version again. Version 2.1.8 is the first container version, so an older container tag may not exist yet. See [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard).
+The token in `~/.config/agent-perform/container.env` is visible to anyone who can run `docker inspect` or `podman inspect` on this Mac. Keep the file mode 600.
+
+To roll back the dashboard without downgrading the plugin, write a full image reference to `~/.config/agent-perform/image`, remove the container, then start a new session:
+
+```
+mkdir -p ~/.config/agent-perform
+echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/image
+podman rm -f agent-perform-dashboard
+```
+
+The version shown is an example; see [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard) for real tags. Version 2.1.8 is the first container version, so an older container tag may not exist yet. Delete the file to follow the plugin version again.
 
 ## The Claude Mod: live numbers above the prompt
 

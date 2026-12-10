@@ -46,7 +46,7 @@ Two Claude Code plugins: one tracks context use; the other turns code reviews in
 
 ## Update
 
-Run these commands in Claude Code, then start a new session:
+Run these commands in Claude Code:
 
 ```
 /plugin marketplace update phelix-plugins
@@ -54,14 +54,30 @@ Run these commands in Claude Code, then start a new session:
 /plugin update archify-review@phelix-plugins
 ```
 
-agent-perform replaces its dashboard container with the new plugin version's image at session start. archify-review uses the new image on its next run. Once you're happy with the update, remove old images with `podman image prune` or `docker image prune -a`.
+After updating agent-perform, quit every running Claude Code session and start new ones. A session started before the update still runs the old plugin and can stop the new dashboard when you use `/clear` or the session compacts. agent-perform replaces its dashboard container with the new plugin version's image when a new session starts. archify-review uses the new image on its next run.
+
+Once you're happy with the update, remove old images with `podman image prune` or `docker image prune -a`.
 
 ## Roll back
 
-To use a previous container image without downgrading the plugin:
+To roll back agent-perform's dashboard without downgrading the plugin, pin a full image reference in `~/.config/agent-perform/image`, remove the container, then start a new Claude Code session:
 
-- agent-perform: write the image tag to `~/.config/agent-perform/image`, remove the running container with `podman rm -f agent-perform-dashboard`, then start a new Claude Code session. Delete the file to follow the plugin version again. Version 2.1.8 is the first container version; older tags may not exist yet. See [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard).
-- archify-review: write the previous image tag to `~/.config/archify-review/image`. It takes effect on the next run. Delete the file to follow the plugin version again.
+```
+mkdir -p ~/.config/agent-perform
+echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/image
+podman rm -f agent-perform-dashboard
+```
+
+The version shown is an example; list real tags on the [package page](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard). Version 2.1.8 is the first container version, so an older container tag may not exist yet.
+
+To roll back archify-review without downgrading the plugin, pin a full image reference in `~/.config/archify-review/image`. It takes effect on the next run:
+
+```
+mkdir -p ~/.config/archify-review
+echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
+```
+
+This version is an example; list real tags on the [package page](https://github.com/phelixtw/claude-plugins/pkgs/container/archify-review). Delete the image file to follow the plugin version again.
 
 ## agent-perform
 

@@ -42,7 +42,16 @@ To update, run these commands in Claude Code:
 /plugin update archify-review@phelix-plugins
 ```
 
-The new image is used on the next run. To roll back without downgrading the plugin, write the previous image tag to `~/.config/archify-review/image`; it takes effect on the next run. Delete the file to follow the plugin version again.
+The new image is used on the next run. Remove old images after you are happy with the update with `podman image prune` or `docker image prune -a`.
+
+To roll back without downgrading the plugin, write a full image reference to `~/.config/archify-review/image`; it takes effect on the next run:
+
+```
+mkdir -p ~/.config/archify-review
+echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
+```
+
+This version is an example; see [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/archify-review) for real tags. Delete the file to follow the plugin version again.
 
 ## FAQ
 
