@@ -13,7 +13,6 @@ import (
 
 	"agentperform/internal/common"
 	"agentperform/internal/ojson"
-	"agentperform/internal/prices"
 	"agentperform/internal/py"
 	"agentperform/internal/pyre"
 	"agentperform/internal/redact"
@@ -185,7 +184,7 @@ func scanAgent(path string) *ojson.Object {
 				if v := ojson.Field(msg, "model"); v != nil {
 					model = py.Str(v)
 				}
-				step := prices.Price(model, float64(i), float64(o), float64(cr), float64(cw), false)
+				step := callCost(model, usage)
 				key := model
 				if key == "" {
 					key = "?"
@@ -202,7 +201,7 @@ func scanAgent(path string) *ojson.Object {
 					}
 				}
 				cost += step
-				miss += prices.Price(model, float64(i), 0, 0, float64(cw), false) - prices.Price(model, 0, 0, float64(i+cw), 0, false)
+				miss += callMiss(model, usage)
 				tin, tout, tcr, tcw = tin+i, tout+o, tcr+cr, tcw+cw
 				peak = max(peak, i+cr+cw)
 				if firstCtx == nil {

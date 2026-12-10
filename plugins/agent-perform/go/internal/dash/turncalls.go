@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"agentperform/internal/ojson"
-	"agentperform/internal/prices"
 	"agentperform/internal/py"
 	"agentperform/internal/pyre"
 )
@@ -245,8 +244,7 @@ func tcCallsOf(recs []any) []*tcCall {
 			first = c.uses[0]
 		}
 		c.cat = tcCategory(first)
-		i, cr, cw := getNum(c.usage, "input_tokens"), getNum(c.usage, "cache_read_input_tokens"), getNum(c.usage, "cache_creation_input_tokens")
-		c.usd = prices.Price(c.model, float64(i), float64(getNum(c.usage, "output_tokens")), float64(cr), float64(cw), false)
+		c.usd = callCost(c.model, c.usage)
 	}
 	return calls
 }

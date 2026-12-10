@@ -212,6 +212,23 @@ func cacheRewrite(gap *float64, ttl int, model string, cw, cr int64) (int64, flo
 	return cw, prices.Price(model, 0, 0, 0, float64(cw), short) - prices.Price(model, 0, 0, float64(cw), 0, short)
 }
 
+// callCost is one API call's dollars, each cache write at its own TTL rate.
+func callCost(model string, usage any) float64 {
+	return prices.Call(model, float64(getNum(usage, "input_tokens")), float64(getNum(usage, "output_tokens")),
+		float64(getNum(usage, "cache_read_input_tokens")), float64(getNum(usage, "cache_creation_input_tokens")), float64(cw5m(usage)))
+}
+
+// callMiss is what one API call's input and cache writes cost above reading them all from cache.
+func callMiss(model string, usage any) float64 {
+	i, cw := getNum(usage, "input_tokens"), getNum(usage, "cache_creation_input_tokens")
+	return prices.Call(model, float64(i), 0, 0, float64(cw), float64(cw5m(usage))) - prices.Price(model, 0, 0, float64(i+cw), 0, false)
+}
+
+// cw5m is the call's 5-minute cache-write tokens.
+func cw5m(usage any) int64 {
+	return getNum(ojson.GetOr(usage, "cache_creation"), "ephemeral_5m_input_tokens")
+}
+
 func ttlOf(usage any) int {
 	cc := ojson.GetOr(usage, "cache_creation")
 	if f, _ := py.Number(ojson.GetOr(cc, "ephemeral_5m_input_tokens")); f > 0 {
@@ -474,8 +491,7 @@ func parseFrom(path string, floor float64, rs *resume) (s *Session, lo, hi float
 					in, out := getNum(usage, "input_tokens"), getNum(usage, "output_tokens")
 					cr, cw := getNum(usage, "cache_read_input_tokens"), getNum(usage, "cache_creation_input_tokens")
 					step := Usage{In: in, Out: out, Cr: cr, Cw: cw}
-					step.Cost = prices.Price(model, float64(in), float64(out), float64(cr), float64(cw), false)
-					step.Miss = prices.Price(model, float64(in), 0, 0, float64(cw), false) - prices.Price(model, 0, 0, float64(in+cw), 0, false)
+					step.Cost, step.Miss = callCost(model, usage), callMiss(model, usage)
 					totals.add(step)
 					models.add(model, step.Cost)
 					seat := in + cr + cw

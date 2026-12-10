@@ -26,7 +26,7 @@ import (
 // that only grew is continued from its carry. Bump parseCacheVersion whenever
 // Session, Turn or carry change: an older file is then ignored and rebuilt.
 
-const parseCacheVersion = "parse-v4"
+const parseCacheVersion = "parse-v5" // v5: cache writes priced at their own TTL rate
 
 var (
 	parseDirty  atomic.Bool

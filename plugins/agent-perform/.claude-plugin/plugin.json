@@ -1,6 +1,6 @@
 {
   "name": "agent-perform",
-  "version": "2.1.10",
+  "version": "2.1.11",
   "description": "A Claude Mod above the Claude Code prompt that tracks live context use, Cache time remaining, this turn's context growth and quota use. It shows warning colours past thresholds and offers one-click `/clear`, `/compact` and `/recap` above 30%. Its local dashboard at `localhost:8787` helps find abnormal token use by conversation and turn. Dashboard image: `ghcr.io/phelixtw/agent-perform-dashboard:<plugin version>`.",
   "author": {
     "name": "Phelix Chen"
