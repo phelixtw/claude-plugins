@@ -101,6 +101,19 @@ func Price(model string, i, o, cr, cw float64, shortTTL bool) float64 {
 	return (float64(i*rt[0]) + float64(o*rt[1]) + float64(cr*rt[2]) + float64(cw*pcw)) / 1_000_000
 }
 
+// Call prices one API call from its usage: cw5m of the cw cache-write tokens at
+// the 5-minute rate, the rest at the 1-hour rate (no split given: all 1-hour).
+func Call(model string, i, o, cr, cw, cw5m float64) float64 {
+	cw5m = min(max(cw5m, 0), cw)
+	s := current.Load()
+	k := key(s, model)
+	rt := s.table[k]
+	if lr, ok := s.long[k]; ok && i+cr+cw > longPrompt {
+		rt = lr
+	}
+	return (float64(i*rt[0]) + float64(o*rt[1]) + float64(cr*rt[2]) + float64((cw-cw5m)*rt[3]) + float64(cw5m*rt[4])) / 1_000_000
+}
+
 // CacheRead is cache_read(model).
 func CacheRead(model string) float64 { return Of(model)[2] }
 
