@@ -33,7 +33,7 @@ Two Claude Code plugins: one tracks context use; the other turns code reviews in
 4. Optional: pull the images ahead of time:
 
    ```
-   podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.8
+   podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9
    podman pull ghcr.io/phelixtw/archify-review:2.10.0
    ```
 
@@ -68,7 +68,7 @@ echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/im
 podman rm -f agent-perform-dashboard
 ```
 
-The version shown is an example; list real tags on the [package page](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard). Version 2.1.8 is the first container version, so an older container tag may not exist yet.
+The version shown is an example; list real tags on the [package page](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard). Version 2.1.9 is the first container version, so an older container tag may not exist yet.
 
 To roll back archify-review without downgrading the plugin, pin a full image reference in `~/.config/archify-review/image`. It takes effect on the next run:
 

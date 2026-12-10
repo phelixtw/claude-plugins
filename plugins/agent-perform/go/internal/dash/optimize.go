@@ -603,11 +603,7 @@ func runClaude(timeout time.Duration, prompt string, flags ...string) (string, e
 	cmd := exec.CommandContext(ctx, auditBin, append([]string{"-p", prompt, "--no-session-persistence", "--permission-mode", "dontAsk"}, flags...)...)
 	cmd.Dir = filepath.Join(home(), ".claude")
 	// With ANTHROPIC_API_KEY set, claude -p bills the API instead of the subscription.
-	for _, e := range os.Environ() {
-		if !strings.HasPrefix(e, "ANTHROPIC_API_KEY=") {
-			cmd.Env = append(cmd.Env, e)
-		}
-	}
+	cmd.Env = childEnv(os.Environ())
 	cmd.Env = append(cmd.Env, "CLAUDE_CTX_PROBE=1", "CLAUDE_AP_CHILD=1")
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
@@ -823,4 +819,20 @@ func diffHTML(d string) string {
 	}
 	b.WriteString(`</pre>`)
 	return b.String()
+}
+
+// childEnv is claude -p's environment: without ANTHROPIC_API_KEY, and with the container's
+// CLAUDE_CODE_OAUTH_TOKEN trimmed, since a secret typed in ends with the newline of its Enter.
+func childEnv(env []string) []string {
+	var out []string
+	for _, e := range env {
+		switch {
+		case strings.HasPrefix(e, "ANTHROPIC_API_KEY="):
+		case strings.HasPrefix(e, "CLAUDE_CODE_OAUTH_TOKEN="):
+			out = append(out, "CLAUDE_CODE_OAUTH_TOKEN="+strings.TrimSpace(strings.TrimPrefix(e, "CLAUDE_CODE_OAUTH_TOKEN=")))
+		default:
+			out = append(out, e)
+		}
+	}
+	return out
 }

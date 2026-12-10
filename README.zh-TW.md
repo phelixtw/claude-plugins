@@ -33,7 +33,7 @@
 4. 選擇性步驟：先下載映像檔，避免第一次使用時等待：
 
    ```
-   podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.8
+   podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9
    podman pull ghcr.io/phelixtw/archify-review:2.10.0
    ```
 
@@ -68,7 +68,7 @@ echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/im
 podman rm -f agent-perform-dashboard
 ```
 
-此版本僅為範例；請到[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)查看實際標籤。2.1.8 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。
+此版本僅為範例；請到[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard)查看實際標籤。2.1.9 是第一個容器版本，因此目前可能還沒有更舊的容器標籤。
 
 若要回復 archify-review 而不降級外掛，請在 `~/.config/archify-review/image` 指定完整映像檔參照；下次執行時生效：
 

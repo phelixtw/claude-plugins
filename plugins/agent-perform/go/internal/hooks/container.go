@@ -61,9 +61,30 @@ func dashImage(version string) (ref, want string) {
 	return DashImage + ":" + version, version
 }
 
-// dashRunArgs are the arguments of `<engine> run` for the dashboard image ref. Every mounted folder
-// keeps its host path, so the paths the dashboard shows and opens are the host's.
-func dashRunArgs(home, ref, tz string) []string {
+// TokenSecret is the Podman secret that carries the Optimize page's claude -p login into the container.
+const TokenSecret = "agent-perform-claude-token"
+
+// TokenEnv is the host variable a Docker user sets instead: plain `docker run` has no secrets, and setting
+// CLAUDE_CODE_OAUTH_TOKEN itself on the host would also change Claude Code's own login there.
+const TokenEnv = "AGENT_PERFORM_CLAUDE_TOKEN"
+
+// tokenArgs hand the login to the container as the environment variable CLAUDE_CODE_OAUTH_TOKEN, the
+// only place the dashboard reads it: from the Podman secret, else from TokenEnv, passed by name so the
+// value never appears in a command line. ok is false when neither exists; the Run buttons then say so.
+func tokenArgs(engine string) (args []string, env string, ok bool) {
+	if filepath.Base(engine) == "podman" && exec.Command(engine, "secret", "exists", TokenSecret).Run() == nil {
+		return []string{"--secret", TokenSecret + ",type=env,target=CLAUDE_CODE_OAUTH_TOKEN"}, "", true
+	}
+	if v := os.Getenv(TokenEnv); v != "" {
+		return []string{"-e", "CLAUDE_CODE_OAUTH_TOKEN"}, v, true
+	}
+	return nil, "", false
+}
+
+// dashRunArgs are the arguments of `<engine> run` for the dashboard image ref, with extra (the token
+// arguments) before the image. Every mounted folder keeps its host path, so the paths the dashboard
+// shows and opens are the host's.
+func dashRunArgs(home, ref, tz string, extra ...string) []string {
 	// Docker brings "always" containers back when its engine starts; under Podman the next session's hook does.
 	args := []string{"run", "-d", "--name", dashContainer, "--restart", "always",
 		"-p", "127.0.0.1:8787:8787", "-e", "HOME=" + home, "-e", "TZ=" + tz,
@@ -79,9 +100,7 @@ func dashRunArgs(home, ref, tz string) []string {
 	for _, d := range linkedDirs(home) {
 		args = append(args, "-v", d+":"+d+":ro")
 	}
-	if env := filepath.Join(home, ".config", "agent-perform", "container.env"); fileExists(env) { // CLAUDE_CODE_OAUTH_TOKEN for the optimize page
-		args = append(args, "--env-file", env)
-	}
+	args = append(args, extra...)
 	return append(args, ref, "8787")
 }
 
@@ -143,7 +162,11 @@ func startDashContainer(engine string) {
 	q := func(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'" }
 	run := []string{q(engine)}
 	ref, _ := dashImage(common.Version)
-	for _, a := range dashRunArgs(common.Home(), ref, localTZ()) {
+	extra, token, _ := tokenArgs(engine)
+	if token != "" {
+		os.Setenv("CLAUDE_CODE_OAUTH_TOKEN", token) // read by `-e CLAUDE_CODE_OAUTH_TOKEN` in the engine child only
+	}
+	for _, a := range dashRunArgs(common.Home(), ref, localTZ(), extra...) {
 		run = append(run, q(a))
 	}
 	e := q(engine)

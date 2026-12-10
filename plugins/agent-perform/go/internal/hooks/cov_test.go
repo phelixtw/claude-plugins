@@ -298,3 +298,23 @@ func TestBrokenContainerOfTheRightImageIsReplaced(t *testing.T) {
 		t.Errorf("a container of the right image that will not start is not replaced:\n%s", got)
 	}
 }
+
+func TestTokenReachesTheContainerOnlyAsAnEnvironmentVariable(t *testing.T) {
+	home := tempHome(t)
+	args := strings.Join(dashRunArgs(home, DashImage+":9.9.9", "UTC", "--secret", TokenSecret+",type=env,target=CLAUDE_CODE_OAUTH_TOKEN"), " ")
+	if !strings.Contains(args, "--secret "+TokenSecret+",type=env,target=CLAUDE_CODE_OAUTH_TOKEN "+DashImage) {
+		t.Errorf("the token secret is not passed before the image:\n%s", args)
+	}
+	if strings.Contains(args, "--env-file") || strings.Contains(args, "sk-ant") {
+		t.Errorf("the token must reach the container only as an environment variable from a secret:\n%s", args)
+	}
+	t.Setenv(TokenEnv, "sk-ant-oat01-test")
+	extra, env, ok := tokenArgs("/usr/local/bin/docker")
+	if !ok || env != "sk-ant-oat01-test" || strings.Join(extra, " ") != "-e CLAUDE_CODE_OAUTH_TOKEN" {
+		t.Errorf("docker: args %v env %q ok %v; want the variable passed by name only", extra, env, ok)
+	}
+	t.Setenv(TokenEnv, "")
+	if _, _, ok := tokenArgs("/usr/local/bin/docker"); ok {
+		t.Error("without a secret or the variable there is no token to pass")
+	}
+}

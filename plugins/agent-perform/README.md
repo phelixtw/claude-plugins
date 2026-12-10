@@ -25,7 +25,26 @@ It also comes with a large dashboard at `localhost:8787` that lets you drill int
 
 4. Start a new session. The SessionStart hook starts the `agent-perform-dashboard` container and pulls the installed plugin version's image if needed. The dashboard is available at `http://localhost:8787`.
 5. Run `/agent-perform:setup`. It checks the engine, dashboard and `bin/ap`. You can also open `http://localhost:8787` in your browser.
-   - If you want the Optimize page's Run buttons, run `claude setup-token` on your Mac, then create `~/.config/agent-perform/container.env` with one line, `CLAUDE_CODE_OAUTH_TOKEN=<the token>`, and run `chmod 600 ~/.config/agent-perform/container.env`. Restart the dashboard by running `podman rm -f agent-perform-dashboard` and starting a new session. Use `docker rm -f agent-perform-dashboard` if you use Docker.
+   If you want the Optimize page's Run buttons, create a token and pass it to the dashboard container.
+
+   1. On your Mac, run:
+      ```sh
+      claude setup-token
+      ```
+      This opens a browser and prints a token starting with `sk-ant-oat`. It uses your Claude subscription. Treat the token like a password.
+   2. Create a Podman secret named `agent-perform-claude-token`. Run:
+      ```sh
+      podman secret create agent-perform-claude-token -
+      ```
+      Paste the token, press Enter, then press Ctrl-D. Reading it from the keyboard keeps it out of shell history.
+   3. Remove the dashboard container and start a new Claude Code session:
+      ```sh
+      podman rm -f agent-perform-dashboard
+      ```
+
+   The plugin passes the Podman secret to the container as `CLAUDE_CODE_OAUTH_TOKEN`; `podman inspect` does not show it.
+
+   For Docker, set `AGENT_PERFORM_CLAUDE_TOKEN` in the environment that Claude Code starts from—not `CLAUDE_CODE_OAUTH_TOKEN` itself, because setting that on the Mac would also change Claude Code's own login. The plugin passes the token into the container as `CLAUDE_CODE_OAUTH_TOKEN`. Plain `docker run` has no secrets, so `docker inspect` on this Mac shows the token. Then run `docker rm -f agent-perform-dashboard` and start a new session.
 
 **The UI is in Traditional Chinese.** All text in the Mod and dashboard is Traditional Chinese.
 
@@ -42,7 +61,7 @@ To update, run these commands in Claude Code:
 
 After updating, quit every running Claude Code session and start new ones. A session started before the update still runs the old plugin and can stop the new dashboard when you use `/clear` or the session compacts. At session start, the plugin replaces the dashboard container with the installed plugin version's image. Remove old images after you are happy with the update with `podman image prune` or `docker image prune -a`.
 
-The token in `~/.config/agent-perform/container.env` is visible to anyone who can run `docker inspect` or `podman inspect` on this Mac. Keep the file mode 600.
+To replace the token, remove and recreate the Podman secret `agent-perform-claude-token`, then run `podman rm -f agent-perform-dashboard` and start a new session.
 
 To roll back the dashboard without downgrading the plugin, write a full image reference to `~/.config/agent-perform/image`, remove the container, then start a new session:
 
@@ -52,7 +71,7 @@ echo ghcr.io/phelixtw/agent-perform-dashboard:2.1.7 > ~/.config/agent-perform/im
 podman rm -f agent-perform-dashboard
 ```
 
-The version shown is an example; see [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard) for real tags. Version 2.1.8 is the first container version, so an older container tag may not exist yet. Delete the file to follow the plugin version again.
+The version shown is an example; see [available tags](https://github.com/phelixtw/claude-plugins/pkgs/container/agent-perform-dashboard) for real tags. Version 2.1.9 is the first container version, so an older container tag may not exist yet. Delete the file to follow the plugin version again.
 
 ## The Claude Mod: live numbers above the prompt
 
@@ -143,11 +162,11 @@ The footer lists setup changes detected automatically from transcripts (which li
 
 **I want to check my whole Claude Code setup.** `/agent-perform:doctor` does a read-only check of settings, CLAUDE.md, rules, skills, hooks, subagents and permissions, and lists what you could change.
 
-**Why does the dashboard take a while to start the first time?** It downloads an image of about 800 MB. You can pull it ahead of time with `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.8` (or use `docker pull`).
+**Why does the dashboard take a while to start the first time?** It downloads an image of about 800 MB. You can pull it ahead of time with `podman pull ghcr.io/phelixtw/agent-perform-dashboard:2.1.9` (or use `docker pull`).
 
 **What if neither Podman nor Docker is installed?** Install one, start it, then start a new Claude Code session.
 
-**Why don't the Optimize page's Run buttons work?** They need a token. Run `claude setup-token` on your Mac and follow the optional setup step under Install.
+**Why don't the Optimize page's Run buttons work?** The Run buttons need a Claude token. Follow the optional setup step under Install to create and pass it to the dashboard. Without a token, other features still work, but the Run buttons report an error.
 
 ## Requirements
 
