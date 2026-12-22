@@ -1,9 +1,10 @@
 # One pipeline for every plugin in this marketplace: Test, Build, Security-Scan.
 # Both plugins run in containers. Image jobs build each image on GitHub's free runners for every platform it
 # supports (archify-review: linux/arm64 and linux/amd64; agent-perform's dashboard: linux/arm64, as the plugin
-# itself is Apple Silicon only), scan it with Trivy, and on main push it to ghcr.io; Publish then joins the
-# platforms under the plugin version. There is no Deploy job: users install straight from main, and the
-# plugin starts the image of its own version. This public repo never uses a self-hosted runner.
+# itself is Apple Silicon only), scan it with Trivy, and push it to ghcr.io; Publish then joins the
+# platforms under the plugin version. Pushing and Publish never run on their own: only the "Run workflow" button on
+# main does them (see "Publishing the images" in the README). There is no Deploy job: users install straight from
+# main, and the plugin starts the image of its own version. This public repo never uses a self-hosted runner.
 # The ruleset on main requires Test, Build, Security-Scan and the three Image jobs to pass before a pull request can merge.
 name: CI
 
@@ -186,7 +187,8 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY_IMAGE" image --quiet \
             --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --format table "$REF"
       - name: Push to ghcr.io
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # Manual only: the "Run workflow" button on main. Merging a PR never publishes by itself.
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
           if docker manifest inspect "$REF" >/dev/null 2>&1; then
@@ -197,7 +199,8 @@ jobs:
 
   publish:
     name: Publish images
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Manual only, like the push above.
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     needs: [image, build, security-scan]
     runs-on: ubuntu-24.04
     timeout-minutes: 10

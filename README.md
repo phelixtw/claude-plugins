@@ -116,3 +116,10 @@ Reviews a commit, commit range or Jira ticket's commits in an interactive HTML r
 ## License
 
 MIT. archify-review is based on the open-source [archify](https://github.com/tt-a1i/archify); see [its LICENSE](plugins/archify-review/LICENSE) and [THIRD_PARTY_NOTICES](plugins/archify-review/skills/archify-review/THIRD_PARTY_NOTICES.md).
+
+## Publishing the images (maintainers)
+
+Merging a pull request does not publish the container images. Because the plugins start the image of their own version, run this after merging a change that bumps a plugin version, or users who update the plugin will not find its image:
+
+1. On GitHub open the repository's **Actions** tab, pick the **CI** workflow on the left, press **Run workflow**, keep **Branch: main**, and press the green **Run workflow** button. There is nothing to fill in.
+2. The run tests, builds and scans every image first. It then pushes each image under `<plugin version>-<arch>` and joins the platforms under `<plugin version>` and `latest`. A version that is already published is never overwritten.
