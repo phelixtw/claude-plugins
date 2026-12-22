@@ -18,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  # A hand-started run gets its own group, so a push to main never cancels it while it waits.
-  group: ci-${{ github.event_name == 'workflow_dispatch' && format('manual-{0}', github.run_id) || github.ref }}
+  # A hand-started run on main gets its own group, so a push to main never cancels it while it waits.
+  group: ci-${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && format('manual-{0}', github.run_id) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
