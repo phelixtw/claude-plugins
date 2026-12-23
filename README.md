@@ -116,4 +116,3 @@ Reviews a commit, commit range or Jira ticket's commits in an interactive HTML r
 ## License
 
 MIT. archify-review is based on the open-source [archify](https://github.com/tt-a1i/archify); see [its LICENSE](plugins/archify-review/LICENSE) and [THIRD_PARTY_NOTICES](plugins/archify-review/skills/archify-review/THIRD_PARTY_NOTICES.md).
-
