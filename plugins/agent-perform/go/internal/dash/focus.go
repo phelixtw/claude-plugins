@@ -127,7 +127,7 @@ func info(tip string) string {
 	return `<span class="ti" tabindex="0" title="` + Esc(py.Strip(anyTag.Sub(tip, ""))) + `">ⓘ</span>`
 }
 
-const tagInfo = "Tag 欄是這個回合踩到的問題：做太久被中止、重複呼叫、碰到 Claude Code 的工具上限（滑鼠移上去看上限）、Cache 過期重寫佔花費 10% 以上。context 大小與 Cache hit 點進回合看。"
+const tagInfo = "Tag 欄是這個回合出現的問題：做太久被中止、重複呼叫、碰到 Claude Code 的工具上限（滑鼠移上去看上限）、Cache 過期重寫佔花費 10% 以上。context 大小與 Cache hit 點進回合看。"
 
 var reLink = regexp.MustCompile(`((?:href="|location=')(?:/\?(?:day|session)=[^"'#]*|/pipeline\?[^"'#]*))(#[^"']*)?(["'])`)
 

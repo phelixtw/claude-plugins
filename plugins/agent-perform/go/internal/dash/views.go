@@ -377,14 +377,14 @@ func example(m any) string {
 	rs, tris := strconv.FormatInt(r, 10), strconv.FormatInt(tri, 10)
 	note := strings.NewReplacer("{r}", rs, "{C}", t(C), "{g}", t(gs), "{tri}", tris, "{n}", strconv.FormatInt(r-1, 10)).Replace(exampleNote)
 	return "<pre>" +
-		"省下的重讀費 = cache 讀價 × [ 主對話自己做時每次 API 呼叫要讀的 context − subagent 的前綴" +
+		"省下的重讀費 = cache 讀價 × [ 主對話自己做時每次 API 呼叫要讀的 context − subagent 的開頭固定內容" +
 		"\n              + (cache 寫入 − 回傳結論) × 之後主對話 API 呼叫數 ]" +
 		"\n        = " + R + " × [ (" + rs + "×" + t(C) + " + " + t(gs) + "×" + tris + ") − " + rs + "×" + t(P) +
 		"\n              + (" + t(D) + " − " + t(Res) + ") × " + strconv.FormatInt(K, 10) + " ]" +
 		"\n        = " + R + " × [ " + t(mainV) + " − " + t(pre) + " + " + t(tail) + " ]" +
 		"\n        = $" + py.F(saved, 2) +
-		"\n\nsubagent 自身花費 = cache 寫價 × subagent 的前綴" +
-		"\n           + cache 讀價 × (subagent 每次 API 呼叫重讀的前綴 + subagent 累積的 context)" +
+		"\n\nsubagent 自身花費 = cache 寫價 × subagent 的開頭固定內容" +
+		"\n           + cache 讀價 × (subagent 每次 API 呼叫重讀的開頭固定內容 + subagent 累積的 context)" +
 		"\n        = " + W + " × " + t(P) + " + " + R + " × (" + rs + "×" + t(P) + " + " + t(gs) + "×" + tris + ")" +
 		"\n        = $" + py.F(boot, 2) + " + $" + py.F(reread, 2) +
 		"\n        = $" + py.F(paid, 2) +

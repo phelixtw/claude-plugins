@@ -234,7 +234,7 @@ Never run `bin/visual-check.mjs` directly: it is a library with no entry point.
 - R20 (warning): the "no findings" TODO item is written in a different language than `meta.locale`.
 - R21: a file in `changes.files` has no component labeled with its file name, or a test file of `changes.tests` is drawn: a component labeled with its name, a node `files[].path` or a connection `path` names it. Test files are never nodes, tree entries or hops; their tests go in the `tests` of the hops they cover.
 - R22: a card other than 這張 Story 的目的 and 待確認問題 / TODO (for example a device test log or test accounts). The report is shared; put only what changed, why, and open questions in it.
-- R23: a component with `code.files` has no `code.risk`, so its badge and 爆炸半徑 tab would be missing. Run `bin/review-kit risk` and `assemble --risk risk.json`; never write `code.risk` by hand.
+- R23: a component with `code.files` has no `code.risk`, so its badge and 影響範圍 tab would be missing. Run `bin/review-kit risk` and `assemble --risk risk.json`; never write `code.risk` by hand.
 - R24: a hop's `tests` were missing or did not hold together: every non-counterpart connection needs `tests.functions` (at least one), each with status `new`, `existing`, `none` or `removed`; a `new` or `existing` function names its tests in `by` and each of them has a `cases` entry; a `none` function has an empty `by` and a `suggested` entry covering it; `via` appears only on a `new` or `existing` function; every function has a `why` of at most 80 visible characters; every Given, When and Then is non-empty and at most 60 visible characters (a code span counts 20 at most), and more than two code spans in a case is a warning.
 
 ## Design counterpart connections

@@ -14,7 +14,7 @@ var terms = []termGroup{
 		{"浪費", "總覽、單日明細、對話三頁最前面的數字。浪費＝「context 太長」＋「做太久被中止」＋「Cache 過期重寫」，是花費裡<b>改用法就能降低</b>的部分。這是上限估計，適合用來排優先順序，實際省得下來的金額會比較少。"},
 		{"context 太長", "context 超過視窗 40% 的回合，每回合花費減掉你 150–300k 回合的一般花費後加總。基準用 150–300k、不用最便宜的 &lt;150k：<code>/clear</code> 之後 context 還是會長回來，150–300k 是拆開後比較可能落到的花費。"},
 		{"Cache 過期重寫", "回合開始距上一個 API 呼叫已超過該對話的 Cache 存活時間（1 小時或 5 分鐘），而且這個回合第一次 API 呼叫的 cache 寫大於 cache 讀、至少 5,000 token。金額＝那次 cache 寫 token ×（cache 寫價 − cache 讀價）。"},
-		{"Tag（逐回合明細）", "這個回合踩到的問題：<b>context 太長</b>（超過視窗 40%）、<b>做太久被中止</b>、<b>重複呼叫</b>、<b>工具上限</b>（Read、Bash 輸出／逾時、Edit、Glob、WebFetch、PDF 碰到 Claude Code 的上限）、<b>Cache hit</b>（Cache 過期重寫的金額佔這個回合花費 10% 以上才標示，出處是官方 /usage 的 10% 規則）。「—」代表這個回合沒有問題。"},
+		{"Tag（逐回合明細）", "這個回合出現的問題：<b>context 太長</b>（超過視窗 40%）、<b>做太久被中止</b>、<b>重複呼叫</b>、<b>工具上限</b>（Read、Bash 輸出／逾時、Edit、Glob、WebFetch、PDF 碰到 Claude Code 的上限）、<b>Cache hit</b>（Cache 過期重寫的金額佔這個回合花費 10% 以上才標示，出處是官方 /usage 的 10% 規則）。「—」代表這個回合沒有問題。"},
 	}},
 	{"單位", []term{
 		{"對話", "一個 Claude Code session（一份 transcript），也就是 <code>claude --resume</code> 的單位。<code>/clear</code> 或關掉視窗就換一個。"},

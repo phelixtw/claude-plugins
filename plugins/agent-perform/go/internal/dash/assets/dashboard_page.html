@@ -621,10 +621,10 @@ __BODY__
       e.stopPropagation();
       var sid=b.dataset.sid;
       if(!confirm("刪除 "+sid+" 這個對話？\n"
-        +"· 判定紀錄會從 session_types.json 等檔案移除\n"
+        +"· 分類紀錄會從 Dashboard 的紀錄檔移除\n"
         +"· 對話本身（.jsonl）會移到「垃圾桶」\n"
         +"· claude --resume "+sid+" 之後就不能用了\n\n"
-        +"判定紀錄可從 .agent_perform_forgotten.jsonl 還原，"
+        +"分類紀錄可從 .agent_perform_forgotten.jsonl 還原，"
         +"對話本身從垃圾桶拉回來。")) return;
       fetch("/forget",{method:"POST",
         headers:{"Content-Type":"application/json"},

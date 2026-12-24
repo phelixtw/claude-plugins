@@ -274,7 +274,7 @@ func Main() int {
 
 	// A1 context size of the most recent session
 	if ctx := lastContextTokens(); ctx == nil {
-		row("A1", info, "讀不到最近工作階段的 token 用量")
+		row("A1", info, "讀不到最近 session 的 token 用量")
 	} else {
 		c := ctx.(int64)
 		pct := float64(c) / float64(window)
@@ -282,7 +282,7 @@ func Main() int {
 		if c >= 300_000 || pct >= 0.4 {
 			st = warn
 		}
-		row("A1", st, fmt.Sprintf("最近工作階段的 context 約 %dk（%.0f%% of %dk）；300k／40%% 起建議 /compact 或 /clear",
+		row("A1", st, fmt.Sprintf("最近 session 的 context 約 %dk（%.0f%% of %dk）；300k／40%% 起建議 /compact 或 /clear",
 			c/1000, pct*100, window/1000))
 	}
 

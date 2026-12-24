@@ -758,10 +758,10 @@ func apiSection(items []*Item, calls []*Call, turn int, hasView bool, tc []*tcCa
 
 func numbersItems(c calib, agent bool) []refs.Item {
 	tools := "工具定義（tools[]）"
-	reason := "沒有 /context 探針資料，已含在校正係數裡。"
+	reason := "沒有讀到 /context 的輸出，已含在校正係數裡。"
 	if c.toolsN != 0 {
 		tools = "工具定義（tools[]）" + py.Comma(c.toolsN) + " token"
-		reason = "transcript 不含 tools[]，只有 /context 輸出有這個分類，所以數字來自 /context 探針。"
+		reason = "transcript 不含 tools[]，只有 /context 輸出有這個分類，所以數字來自 /context 的輸出。"
 	}
 	items := []refs.Item{
 		{Element: "各段 token 數（本機估算合計 " + py.Comma(c.est) + "，校正係數 ×" + py.F(c.scale, 2) + "）",
