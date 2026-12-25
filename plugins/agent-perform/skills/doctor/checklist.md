@@ -3,7 +3,7 @@
 整理自 2026-10-01 的社群 tips 彙整，每條只標原始出處。
 「檢查」欄的 `A?` 是 `bin/ap doctor` 會自動檢查的項目 ID，寫「看設定」的由 Claude 讀設定判斷，寫「習慣」的只在報告附錄提醒，不打分。
 
-## Context 與工作階段
+## Context 與 session
 | # | 原則 | 檢查 | 原始出處 |
 |---|---|---|---|
 | 1 | 1M context 約 300–400k 開始 context rot，重要工作別放任超過 | A1 | Thariq (@trq212) X 貼文 2026-04-16〈Session Management & 1M Context〉 https://x.com/trq212 |
@@ -11,9 +11,9 @@
 | 3 | /compact 帶提示（focus on X, drop Y）勝過等 autocompact | A2 | Thariq 2026-04-16（同 1） |
 | 4 | rewind 勝過糾正：失敗的嘗試用 /rewind 退回，不要留在 context | 習慣 | Thariq 2026-04-16（同 1） |
 | 5 | 用 subagent 管 context：只需要結論的工作交給 subagent | A9 | Thariq 2026-04-16（同 1） |
-| 6 | 新任務開新工作階段；compact 有損、/clear＋交接摘要可控 | 習慣 | Thariq 2026-04-16（同 1） |
+| 6 | 新任務開新 session；compact 有損、/clear＋交接摘要可控 | 習慣 | Thariq 2026-04-16（同 1） |
 | 7 | 內建 recaps 關掉（`awaySummaryEnabled: false`）；agent-perform 的 auto-recap 在 context 30% 以上、回覆結束時，在輸入欄上方提示要 `/recap` 還是 `/compact`；選項 `autoCompact`（預設關）打開後，context 60% 以上閒置 1 小時會直接用 recap compact | A3 | 本 plugin `hooks/auto_recap.tsx`；recap 功能本身見 Boris Cherny (@bcherny) X 貼文 2026-04-16〈6 tips for Opus 4.7〉 https://x.com/bcherny |
-| 8 | /rename 重要工作階段，之後 /resume | 習慣 | Cat Wu, Every podcast https://every.to/podcast/how-to-use-claude-code-like-the-people-who-built-it |
+| 8 | /rename 重要 session，之後 /resume | 習慣 | Cat Wu, Every podcast https://every.to/podcast/how-to-use-claude-code-like-the-people-who-built-it |
 
 ## CLAUDE.md 與 rules
 
@@ -81,7 +81,7 @@
 
 ## 習慣類（只提醒，不檢查）
 
-- 先進 plan mode；用 AskUserQuestion 讓 Claude 訪談你，再開新工作階段執行。出處：Boris https://x.com/bcherny/status/2007179845336527000 ；Thariq https://x.com/trq212/status/2005315275026260309
+- 先進 plan mode；用 AskUserQuestion 讓 Claude 訪談你，再開新 session 執行。出處：Boris https://x.com/bcherny/status/2007179845336527000 ；Thariq https://x.com/trq212/status/2005315275026260309
 - 每個 phase 都有測試；PRD 切成 vertical slice。出處：Dex https://youtu.be/YwZR6tc7qYg?t=1032 ；Matt Pocock https://youtu.be/-QFHIoCo-Ko
 - 開第二個 Claude 當 staff engineer 審 plan；寫清楚 spec 再交辦。出處：Boris https://x.com/bcherny/status/2017742745365057733 、 https://x.com/bcherny/status/2017742752566632544
 - 「grill me」「prove it works」；平庸修法後「scrap this and implement the elegant solution」；貼 bug 說 fix 就好。出處：Boris https://x.com/bcherny/status/2017742752566632544 、 https://x.com/bcherny/status/2017742750473720121

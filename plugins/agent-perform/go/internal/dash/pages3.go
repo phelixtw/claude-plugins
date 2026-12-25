@@ -642,7 +642,7 @@ func ScriptsBundle(sessions []*Session, skills []skillInfo) string {
 		"以下只有事實，沒有結論。",
 		"",
 		"## 欄位與算法",
-		"- 範圍：Claude Code 儀表板目前時間範圍內的所有對話，含主對話與 subagent 寫的 Bash／腳本呼叫。",
+		"- 範圍：Claude Code Dashboard 目前時間範圍內的所有對話，含主對話與 subagent 寫的 Bash／腳本呼叫。",
 		"- 分組鍵 shape：把腳本去掉參數、路徑、ID、字串後的樣子。呼叫 Jira／Confluence／Slack／GitLab／GitHub／" +
 			"Elasticsearch／BigQuery 等 API 的，記成 `API|服務|端點`（端點中的 `*` 代表 ID）；" +
 			"其他記成 `語言|匯入的模組或第一個指令`。",
@@ -706,7 +706,7 @@ func RepeatsBundle(sessions []*Session, hp *ojson.Object) string {
 		"以下只有事實，沒有結論。",
 		"",
 		"## 欄位與算法",
-		"- 範圍：Claude Code 儀表板目前時間範圍內的所有對話。",
+		"- 範圍：Claude Code Dashboard 目前時間範圍內的所有對話。",
 		"- 判定規則：跟同一個對話的前 3 個回合比，同一個指令、skill／MCP 工具、檔案或網址又出現，或寫入內容高度相似，記為一次重複。" +
 			"「同一個 API 反覆呼叫」「輪詢」歸在「反覆確認服務或呼叫同一個 API」；錯誤後重試沒有資料可判斷，不列。",
 		"- type：依重複的內容比對指令字樣分出的種類（只是歸類，不是判斷好壞）。",

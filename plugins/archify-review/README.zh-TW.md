@@ -5,7 +5,7 @@
 - Claude Code。
 - 已安裝並啟動 Docker Desktop 或 Podman。如果兩者都有安裝，plugin 會使用 Podman。
 - macOS 或 Linux，架構為 `arm64` 或 `amd64`。
-- Repository 和輸出檔案請放在家目錄、目前資料夾或 `TMPDIR` 底下，讓容器可以存取。在 macOS 上，請保留 Docker Desktop 或 Podman 預設的 `/Users` 檔案分享設定。
+- Repository 和輸出檔案請放在家目錄、目前資料夾或 `TMPDIR` 底下，讓 container 可以存取。在 macOS 上，請保留 Docker Desktop 或 Podman 預設的 `/Users` 檔案分享設定。
 
 ## 安裝
 
@@ -22,16 +22,16 @@
    /plugin install archify-review@phelix-plugins
    ```
 
-4. 選擇性步驟：先下載映像檔，避免第一次使用時等待：
+4. 選擇性步驟：先下載 image，避免第一次使用時等待：
 
    ```
-   podman pull ghcr.io/phelixtw/archify-review:2.10.2
+   podman pull ghcr.io/phelixtw/archify-review:2.10.3
    ```
 
    如果使用 Docker，請改用 `docker pull`。
 
-5. 在 repository 中執行 `/archify-review <commit sha>`。如果尚未下載映像檔，第一次執行時會下載。
-6. 執行 `podman run --rm ghcr.io/phelixtw/archify-review:2.10.2 doctor` 確認安裝成功（或使用 `docker`）；最後應顯示 `Archify is ready.`。
+5. 在 repository 中執行 `/archify-review <commit sha>`。如果尚未下載 image，第一次執行時會下載。
+6. 執行 `podman run --rm ghcr.io/phelixtw/archify-review:2.10.3 doctor` 確認安裝成功（或使用 `docker`）；最後應顯示 `Archify is ready.`。
 
 ## 更新與回復版本
 
@@ -42,26 +42,26 @@
 /plugin update archify-review@phelix-plugins
 ```
 
-下次執行時會使用新版映像檔。確認更新正常後，可用 `podman image prune` 或 `docker image prune -a` 移除舊映像檔。
+下次執行時會使用新版 image。確認更新正常後，可用 `podman image prune` 或 `docker image prune -a` 移除舊 image。
 
-若要回復版本而不降級外掛，請將完整映像檔參照寫入 `~/.config/archify-review/image`；下次執行時生效：
+若要回復版本而不降級 plugin，請將完整 image 參照寫入 `~/.config/archify-review/image`；下次執行時生效：
 
 ```
 mkdir -p ~/.config/archify-review
 echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
 ```
 
-此版本僅為範例；實際標籤請見[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/archify-review)。刪除設定檔即可改回使用外掛版本。
+此版本僅為範例；實際標籤請見[套件頁面](https://github.com/phelixtw/claude-plugins/pkgs/container/archify-review)。刪除設定檔即可改回使用 plugin 版本。
 
 ## 常見問題
 
 **需要在電腦安裝 code-review-graph、Chrome 或 Go 嗎？** 不需要。報告工具包含 code-review-graph、headless Chromium 和 review-kit，都在 `ghcr.io/phelixtw/archify-review:<plugin version>` 中執行。
 
-**為什麼第一次執行要等一段時間？** 因為會下載約 1.6 GB 的映像檔。可依照上方的選擇性步驟先下載。
+**為什麼第一次執行要等一段時間？** 因為會下載約 1.6 GB 的 image。可依照上方的選擇性步驟先下載。
 
-**Plugin 說容器引擎已安裝但沒有啟動，怎麼辦？** 執行 `podman machine start` 或開啟 Docker Desktop，然後再試一次。
+**Plugin 說 container engine 已安裝但沒有啟動，怎麼辦？** 執行 `podman machine start` 或開啟 Docker Desktop，然後再試一次。
 
-**為什麼容器找不到 repository 或輸出檔案？** 容器只能看到已分享的資料夾。請將 repository 和輸出檔案放在家目錄、目前資料夾或 `TMPDIR` 底下；在 macOS 上，也請保留預設的 `/Users` 檔案分享設定。
+**為什麼 container 找不到 repository 或輸出檔案？** container 只能看到已分享的資料夾。請將 repository 和輸出檔案放在家目錄、目前資料夾或 `TMPDIR` 底下；在 macOS 上，也請保留預設的 `/Users` 檔案分享設定。
 
 **支援 Windows 嗎？** Windows 尚未測試。使用 Docker 的 WSL 應該可以執行 archify-review。
 
@@ -86,7 +86,7 @@ echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
 5. 待辦分成 Code Review、Security、Code Smell 三個分頁，依風險分級排序；LOW 項目按「AI Fix」、MEDIUM 以上按「Ask AI」，都會複製對應的 prompt。
 6. 每個位置都能複製參照連結，貼給 AI 或同事就能定位到那段程式碼或那個畫面。
 7. 亮色、暗色主題，預設跟隨系統；報告產生後由 `visual-check` 自動檢查版面。
-8. 每個有改動檔案的節點右上角有爆炸半徑徽章（高／中／低加分數，由 [code-review-graph](https://github.com/tirth8205/code-review-graph) 算出）；點節點，浮窗的「爆炸半徑」分頁列出分數組成、受影響的呼叫者與缺少測試的函式。
+8. 每個有改動檔案的節點右上角有影響範圍徽章（高／中／低加分數，由 [code-review-graph](https://github.com/tirth8205/code-review-graph) 算出）；點節點，浮窗的「影響範圍」分頁列出分數組成、受影響的呼叫者與缺少測試的函式。
 
 ## 使用順序
 
@@ -106,7 +106,7 @@ echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
 
 ### 3. 釐清待確認問題
 
-右欄下方的「待確認問題 / TODO」列出 AI 在整理過程中發現、需要人決定的事項。產生報告時，skill 會先切換到該任務的專案 repo 與 branch（記下原 branch、做完切回；工作樹有未提交修改時不會 stash 或丟棄，改為詢問你，無法詢問就略過 `/security-review` 並在清單註明），再派 subagent 對同一批 commit 分別跑 Claude Code 內建的 `/code-review`、`/security-review`，以及依內附的 [ponytail-review](https://github.com/DietrichGebert/ponytail)（MIT）規則找過度設計，把發現的問題收進這份清單（卡片上方用 Code Review／Security Review／Code Smell 分頁切換；Code Smell 只挑能刪掉的程式碼、可以換成標準庫或平台原生功能的手寫實作、只有一個實作的抽象，依修改風險分級，每項寫出要砍什麼、用什麼取代），每一項標出嚴重度（high / medium / low 標籤；`review-check` 會檢查嚴重度與排序），並依嚴重度由高到低排序；每一項也標出 `檔案:行號`，並附上對應的流程（`連線 id`）。這份清單的目的就是蒐集「待確認問題 / TODO」，讓 reviewer 決定要不要處理，而不是直接下判決。環境沒有 `/code-review`、`/security-review` 時（例如 Codex）會略過，並在清單中註明。每一項前面有勾選框，勾了代表已處理；LOW 項目有「AI Fix」按鈕，MEDIUM 以上有「Ask AI」按鈕，按了都會複製對應的 prompt 並跳出提示（卡片上也有「複製全部 LOW 修正 prompt」，只複製目前分頁的項目），把該問題、檔案行號與修正指示複製給 AI coding agent。右上角的計數（已處理 N / 6）跟著勾選更新。兩張卡片在畫面夠寬時（1100px 以上）排在圖的右邊，圖可以用滿整個高度；每張卡片標題前的 ▾ 可以單獨收合，另一張就接手空間，工具列最右邊的面板圖示則收合整個右欄。收合狀態會記住；比較窄的畫面，卡片排在圖下方。選擇存在瀏覽器的 localStorage，重新整理後還在（見下方「狀態會保留」）。
+右欄下方的「待確認問題 / TODO」列出 AI 在整理過程中發現、需要人決定的事項。產生報告時，skill 會先切換到該任務的專案 repo 與 branch（記下原 branch、做完切回；工作樹有未提交修改時不會 stash 或丟棄，改為詢問你，無法詢問就略過 `/security-review` 並在清單註明），再派 subagent 對同一批 commit 分別跑 Claude Code 內建的 `/code-review`、`/security-review`，以及依內附的 [ponytail-review](https://github.com/DietrichGebert/ponytail)（MIT）規則找過度設計，把發現的問題收進這份清單（卡片上方用 Code Review／Security Review／Code Smell 分頁切換；Code Smell 只挑能刪掉的程式碼、可以換成標準庫或平台原生功能的手寫實作、只有一個實作的抽象，依修改風險分級，每項寫出要砍什麼、用什麼取代），每一項標出嚴重度（high / medium / low 標籤；`review-check` 會檢查嚴重度與排序），並依嚴重度由高到低排序；每一項也標出 `檔案:行號`，並附上對應的流程（`連線 id`）。這份清單的目的就是蒐集「待確認問題 / TODO」，讓 reviewer 決定要不要處理，而不是直接下判決。環境沒有 `/code-review`、`/security-review` 時（例如 Codex）會略過，並在清單中註明。每一項前面有勾選框，勾了代表已處理；LOW 項目有「AI Fix」按鈕，MEDIUM 以上有「Ask AI」按鈕，按了都會複製對應的 prompt 並跳出提示（卡片上也有「複製全部 LOW 修正 prompt」，只複製目前分頁的項目），把該問題、檔案行號與修正指示複製給 AI coding agent。右上角的計數（已處理 N / 6）跟著勾選更新。兩張卡片在畫面夠寬時（1100px 以上）排在圖的右邊，圖可以用滿整個高度；每張卡片標題前的 ▾ 可以單獨收合，另一張就接手空間，工具列最右邊的 panel 圖示則收合整個右欄。收合狀態會記住；比較窄的畫面，卡片排在圖下方。選擇存在瀏覽器的 localStorage，重新整理後還在（見下方「狀態會保留」）。
 
 ![Story 目的與待確認問題](readme-assets/02-story-todo.gif)
 
@@ -116,7 +116,7 @@ echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
 
 左側是變更檔案樹，每個檔案旁有「沒看過 / 部分看過 / 看過」狀態。檔案的狀態由引用它的流程決定，流程勾完，檔案就會變成看過；沒有流程引用的檔案（例如 CHANGELOG.md）旁邊有自己的勾選框。
 
-工具列最左邊的面板圖示可以收合檔案樹，把寬度讓給圖或 diff；再按一次展開。
+工具列最左邊的 panel 圖示可以收合檔案樹，把寬度讓給圖或 diff；再按一次展開。
 
 ![收合檔案樹](readme-assets/10-collapse-tree.gif)
 
@@ -136,7 +136,7 @@ echo ghcr.io/phelixtw/archify-review:2.9.0 > ~/.config/archify-review/image
 
 沒有任何連線的節點（例如只改了 CHANGELOG.md 或 pubspec.yaml 的節點），點節點後一樣可以「開新分頁」，分頁裡有它的 diff 和勾選框，右欄的改動說明是這個檔案的摘要。在檔案樹點這類檔案的檔名，也會直接開到它的分頁。
 
-路徑分頁的右欄放「說明」與「路徑關係圖」，位置和圖表頁的卡片欄相同。兩區標題前的 ▾ 可以各自收合；在路徑分頁按工具列最右邊的面板圖示，會收合整個右欄，把寬度讓給 diff，所有路徑分頁共用同一個收合狀態。
+路徑分頁的右欄放「說明」與「路徑關係圖」，位置和圖表頁的卡片欄相同。兩區標題前的 ▾ 可以各自收合；在路徑分頁按工具列最右邊的 panel 圖示，會收合整個右欄，把寬度讓給 diff，所有路徑分頁共用同一個收合狀態。
 
 ![收合右欄](readme-assets/13-side-collapse.gif)
 
@@ -260,13 +260,13 @@ file:///…/review.html?report=PROJ-123#ref=hop&tab=…&edge=…&file=<repo path
 
 這組連結只記錄畫面怎麼擺，不指向程式碼，AI 無法用 git 還原內容。最適合的用法：貼給同事或自己日後使用，開啟後會回到同一個畫面。
 
-**4. 語義護照的「複製連結」（聚焦節點）**
+**4. 節點資訊的「複製連結」（聚焦節點）**
 
-位置：在主圖點一個節點，浮出的語義護照右上方。複製節點聚焦狀態，例如 `#focus=ctrl`；若已追蹤上下游，會多一段 `&reach=up` 或 `&reach=down`。
+位置：在主圖點一個節點，浮出的節點資訊右上方。複製節點聚焦狀態，例如 `#focus=ctrl`；若已追蹤上下游，會多一段 `&reach=up` 或 `&reach=down`。
 
 ![複製節點聚焦連結](readme-assets/09-copy-focus.gif)
 
-*點節點開啟語義護照，按「複製連結」。*
+*點節點開啟節點資訊，按「複製連結」。*
 
 ## License
 

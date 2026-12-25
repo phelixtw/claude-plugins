@@ -27,5 +27,5 @@ allowed-tools: Bash("${CLAUDE_SKILL_DIR}/../../bin/ap" doctor)
 - 使用者刻意的選擇不要再列成問題：例如 autocompact 關閉改用提醒（A2 只會顯示 ➖）。上次報告後使用者明講保留的，放 ✅ 或略過。
 - `settings.local.json` 的 hooks 要跟 `settings.json` 合併看；只看其中一份會誤報「沒有 Stop hook」。
 - A8、A9 會把已啟用 plugin 自帶的 hook 和 subagent 一起算；A7 只看使用者自己的 skill。
-- A1 讀的是最新修改的 transcript，跑 doctor 的這個工作階段通常就是它。
+- A1 讀的是最新修改的 transcript，跑 doctor 的這個 session 通常就是它。
 - auto mode 分類器可能擋下讀寫 `~/.claude/CLAUDE.md` 的動作（Self-Modification）；被擋就把要改的內容列給使用者，不要繞路。
