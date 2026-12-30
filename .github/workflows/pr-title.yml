@@ -1,0 +1,44 @@
+# Fails a pull request whose title is not Conventional Commits 1.0.0 in English: the title becomes the
+# commit on main. It lives in this public repo so that the owner's other repos can call it too, each with one
+# short workflow that passes its own runner.
+# It asks GitHub for the current title instead of reading the event, so a rerun of an old run sees a fixed
+# title. Every "edited" event runs it, also when only the description changed: a skipped run would count as a pass.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  workflow_call:
+    inputs:
+      runs-on:
+        description: The runner labels, as JSON
+        type: string
+        required: true
+
+permissions:
+  pull-requests: read
+
+jobs:
+  check:
+    name: Conventional Commits
+    runs-on: ${{ fromJSON(inputs.runs-on || '"ubuntu-24.04"') }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const { data: { title } } = await github.rest.pulls.get({
+              ...context.repo, pull_number: context.payload.pull_request.number,
+            });
+            const types = 'build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test';
+            const header = new RegExp(`^(${types})(\\([^()]+\\))?!?: \\S`, 'i');
+            const cjk = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Bopomofo}\u3000-\u303F\uFF00-\uFFEF]/u;
+            let problem = '';
+            if (title.startsWith('Revert "')) problem = ''; // GitHub's own title, quoting an old one
+            else if (cjk.test(title)) problem = 'has Chinese, Japanese or Korean text or full-width punctuation';
+            else if (!header.test(title)) problem = 'is not <type>[(scope)][!]: <description>';
+            if (problem) {
+              core.setFailed(`The title "${title}" ${problem}. Fix: write it in English as Conventional Commits 1.0.0, for example "fix(ci): retry the download", with one of these types: ${types}. The check runs again when the title changes.`);
+            } else {
+              core.info(`ok: ${title}`);
+            }
